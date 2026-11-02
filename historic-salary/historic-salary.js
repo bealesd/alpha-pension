@@ -227,6 +227,8 @@ class HistoricSalaryUI {
         stickyCol: 'sticky-col',
         stickyYear: 'sticky-year',
         stickyAge: 'sticky-age',
+        stickyCpi: 'sticky-cpi',
+        stickySalary: 'sticky-salary',
 
         addedPensionGroup: Object.freeze({
             [HistoricSalaryUI.ADDED_PENSION_GROUP.TOTAL]: 'ap-total',
@@ -236,53 +238,54 @@ class HistoricSalaryUI {
     });
 
     static BREAKDOWN_COLUMN_GROUPS = Object.freeze({
-        info: 'Info',
-        sp: 'Salary Pension',
-        spPresent: 'Salary Pension Present Value',
-        apTotal: 'Added Pension Total',
-        apPresent: 'Added Pension Present Value',
-        apSelf: 'Added Pension Self',
-        apDependants: 'Added Pension Dependants',
-        total: 'Totals'
+        info: { label: 'Info', sticky: true },
+        sp: { label: 'Salary Pension', sticky: false },
+        spPresent: { label: 'SP Present Value', sticky: false },
+        apTotal: { label: 'AP Total', sticky: false },
+        apPresent: { label: 'AP Present Value', sticky: false },
+        apSelf: { label: 'AP Self', sticky: false },
+        apDependants: { label: 'AP Dependants', sticky: false },
+        total: { label: 'Totals', sticky: false },
     });
 
     static BREAKDOWN_COLUMNS = Object.freeze([
-        { index: 0, group: 'info', key: 'year', label: 'Year' },
-        { index: 1, group: 'info', key: 'age', label: 'Age' },
+        { group: 'info', key: 'year', headerHtml: 'Year' },
+        { group: 'info', key: 'age', headerHtml: 'Age' },
+        { group: 'info', key: 'salary', headerHtml: 'Salary' },
+        { group: 'info', key: 'cpi', headerHtml: 'CPI' },
 
-        { index: 2, group: 'sp', key: 'openSp', label: 'Open SP' },
-        { index: 3, group: 'sp', key: 'salary', label: 'Salary' },
-        { index: 4, group: 'sp', key: 'sp', label: 'SP' },
-        { index: 5, group: 'sp', key: 'cpi', label: 'CPI' },
-        { index: 6, group: 'sp', key: 'spRise', label: 'SP Rise' },
-        { index: 7, group: 'sp', key: 'closeSp', label: 'Close SP' },
+        { group: 'sp', key: 'openSp', headerHtml: 'Open SP' },
+        { group: 'sp', key: 'salary', headerHtml: 'Contribution' },
+        { group: 'sp', key: 'sp', headerHtml: 'SP' },
+        { group: 'sp', key: 'spRise', headerHtml: 'SP Rise' },
+        { group: 'sp', key: 'closeSp', headerHtml: 'Close SP' },
 
-        { index: 8, group: 'spPresent', key: 'spPresent', label: 'SP Present Year' },
-        { index: 9, group: 'spPresent', key: 'closeSpPresent', label: 'Close SP Present Year' },
+        { group: 'spPresent', key: 'spPresent', headerHtml: 'SP <span data-bind="latest-year"></span>' },
+        { group: 'spPresent', key: 'closeSpPresent', headerHtml: 'Close SP <span data-bind="latest-year"></span>' },
 
-        { index: 10, group: 'apTotal', key: 'openAp', label: 'Open AP' },
-        { index: 11, group: 'apTotal', key: 'apSpent', label: 'AP Spent' },
-        { index: 12, group: 'apTotal', key: 'ap', label: 'AP' },
-        { index: 13, group: 'apTotal', key: 'apRise', label: 'AP Rise' },
-        { index: 14, group: 'apTotal', key: 'closeAp', label: 'Close AP' },
+        { group: 'apTotal', key: 'openAp', headerHtml: 'Open AP' },
+        { group: 'apTotal', key: 'apSpent', headerHtml: 'Contribution' },
+        { group: 'apTotal', key: 'ap', headerHtml: 'AP' },
+        { group: 'apTotal', key: 'apRise', headerHtml: 'AP Rise' },
+        { group: 'apTotal', key: 'closeAp', headerHtml: 'Close AP' },
 
-        { index: 15, group: 'apPresent', key: 'apPresent', label: 'AP Present Year' },
-        { index: 16, group: 'apPresent', key: 'closeApPresent', label: 'Close AP Present Year' },
+        { group: 'apPresent', key: 'apPresent', headerHtml: 'AP <span data-bind="latest-year"></span>' },
+        { group: 'apPresent', key: 'closeApPresent', headerHtml: 'Close AP <span data-bind="latest-year"></span>' },
 
-        { index: 17, group: 'apSelf', key: 'openApSelf', label: 'Open AP Self' },
-        { index: 18, group: 'apSelf', key: 'apSelfSpent', label: 'AP Self Spent' },
-        { index: 19, group: 'apSelf', key: 'apSelf', label: 'AP Self' },
-        { index: 20, group: 'apSelf', key: 'apSelfRise', label: 'AP Self Rise' },
-        { index: 21, group: 'apSelf', key: 'closeApSelf', label: 'Close AP Self' },
+        { group: 'apSelf', key: 'openApSelf', headerHtml: 'Open AP Self' },
+        { group: 'apSelf', key: 'apSelfSpent', headerHtml: 'Contribution' },
+        { group: 'apSelf', key: 'apSelf', headerHtml: 'AP' },
+        { group: 'apSelf', key: 'apSelfRise', headerHtml: 'AP Rise' },
+        { group: 'apSelf', key: 'closeApSelf', headerHtml: 'Close AP Self' },
 
-        { index: 22, group: 'apDependants', key: 'openApDependants', label: 'Open AP Dependants' },
-        { index: 23, group: 'apDependants', key: 'apDependantsSpent', label: 'AP Dependants Spent' },
-        { index: 24, group: 'apDependants', key: 'apDependants', label: 'AP Dependants' },
-        { index: 25, group: 'apDependants', key: 'apDependantsRise', label: 'AP Dependants Rise' },
-        { index: 26, group: 'apDependants', key: 'closeApDependants', label: 'Close AP Dependants' },
+        { group: 'apDependants', key: 'openApDependants', headerHtml: 'Open AP Dependants' },
+        { group: 'apDependants', key: 'apDependantsSpent', headerHtml: 'Contribution' },
+        { group: 'apDependants', key: 'apDependants', headerHtml: 'AP' },
+        { group: 'apDependants', key: 'apDependantsRise', headerHtml: 'AP Rise' },
+        { group: 'apDependants', key: 'closeApDependants', headerHtml: 'Close AP Dependants' },
 
-        { index: 27, group: 'total', key: 'pensionIncrease', label: 'Pension Increase' },
-        { index: 28, group: 'total', key: 'totalPension', label: 'Total Pension' }
+        { group: 'total', key: 'pensionIncrease', headerHtml: 'Pension Increase <span data-bind="latest-year"></span>' },
+        { group: 'total', key: 'totalPension', headerHtml: 'Total Pension <span data-bind="latest-year"></span>' }
     ]);
 
     currentYear;
@@ -305,6 +308,7 @@ class HistoricSalaryUI {
 
         this.registerEventListeners();
 
+        this.renderBreakdownHeaders();
         this.renderBreakdownColumnControls();
 
         this.loadTheme();
@@ -875,11 +879,12 @@ class HistoricSalaryUI {
             tr.innerHTML = `
                 <td class="${HistoricSalaryUI.DOM_CLASSES.info} ${HistoricSalaryUI.DOM_CLASSES.groupStart} ${HistoricSalaryUI.DOM_CLASSES.stickyCol} ${HistoricSalaryUI.DOM_CLASSES.stickyYear}">${startYearLastTwo}/${endYearLastTwo}</td>
                 <td class="${HistoricSalaryUI.DOM_CLASSES.info} ${HistoricSalaryUI.DOM_CLASSES.stickyCol} ${HistoricSalaryUI.DOM_CLASSES.stickyAge}">${row.age}</td>
-
+                <td class="${HistoricSalaryUI.DOM_CLASSES.info} ${HistoricSalaryUI.DOM_CLASSES.stickyCol} ${HistoricSalaryUI.DOM_CLASSES.stickySalary}">${this.formatCurrency(row.sp.input)}</td>
+                <td class="${HistoricSalaryUI.DOM_CLASSES.info} ${HistoricSalaryUI.DOM_CLASSES.stickyCol} ${HistoricSalaryUI.DOM_CLASSES.stickyCpi}">${(cpi || 0).toFixed(1)}</td>
+            
                 <td class="${HistoricSalaryUI.DOM_CLASSES.spInfo} ${HistoricSalaryUI.DOM_CLASSES.groupStart}">${this.formatCurrency(spLedger.opening)}</td>
-                <td class="${HistoricSalaryUI.DOM_CLASSES.spInfo}">${this.formatCurrency(row.sp.input)}</td>
+                <td class="${HistoricSalaryUI.DOM_CLASSES.spInfo}">${this.formatCurrency(row.sp.input * HistoricSalaryUI.CONTRIBUTION_RATE)}</td>
                 <td class="${HistoricSalaryUI.DOM_CLASSES.spInfo}">${this.formatCurrency(row.sp.unadjusted)}</td>
-                <td class="${HistoricSalaryUI.DOM_CLASSES.spInfo}">${(cpi || 0).toFixed(1)}</td>
                 <td class="${HistoricSalaryUI.DOM_CLASSES.spInfo}">${this.formatCurrency(spLedger.inflationChange)}</td>
                 <td class="${HistoricSalaryUI.DOM_CLASSES.spInfo}">${this.formatCurrency(spLedger.closing)}</td>
 
@@ -940,7 +945,7 @@ class HistoricSalaryUI {
     getBreakdownSortableColumns() {
         return Object.fromEntries(
             HistoricSalaryUI.BREAKDOWN_COLUMNS.map(column => [
-                column.index,
+                this.getColumnIndex(column.group, column.key),
                 {
                     sortable: true,
                     type: 'number'
@@ -977,6 +982,22 @@ class HistoricSalaryUI {
         );
     }
 
+    renderBreakdownHeaders() {
+        const breakdownHeader = document.querySelector(`#${HistoricSalaryUI.DOM_IDS.breakdownTable} thead tr`);
+        breakdownHeader.innerHTML = '';
+        for (const column of HistoricSalaryUI.BREAKDOWN_COLUMNS) {
+            const th = document.createElement('th');
+            th.innerHTML = column.headerHtml;
+            th.classList.add(column.group);
+
+            const group = HistoricSalaryUI.BREAKDOWN_COLUMN_GROUPS[column.group];
+            if (group?.sticky)
+                th.classList.add('sticky-col', `sticky-${column.key}`);
+
+            breakdownHeader.appendChild(th);
+        }
+    }
+
     renderBreakdownColumnControls() {
         const breakdownColumnControls = document.querySelector(`#${HistoricSalaryUI.DOM_IDS.breakdownColumnControls}`);
         if (!breakdownColumnControls) return;
@@ -996,7 +1017,7 @@ class HistoricSalaryUI {
                 this.setColumnGroupVisibility(groupKey, input.checked);
             });
 
-            label.append(input, document.createTextNode(groupLabel));
+            label.append(input, document.createTextNode(groupLabel.label));
             breakdownColumnControls.appendChild(label);
         }
     }
@@ -1019,9 +1040,42 @@ class HistoricSalaryUI {
     }
 
     getColumnIndexesForGroup(groupKey) {
-        return HistoricSalaryUI.BREAKDOWN_COLUMNS
-            .filter(column => column.group === groupKey)
-            .map(column => column.index);
+        return this.getGroupIndexes()[groupKey];
+        // return HistoricSalaryUI.BREAKDOWN_COLUMNS
+        //     .filter(column => column.group === groupKey)
+        //     .map(column => column.index);
+    }
+
+    /**
+     * For each column in BREAKDOWN_COLUMNS, give the index of the heading
+     *  @returns {Record<string, number>}
+     */
+    getGroupIndexes() {
+        const groups = {};
+
+        for (const [index, { group }] of HistoricSalaryUI.BREAKDOWN_COLUMNS.entries()) {
+            if (!Object.hasOwn(groups, group))
+                groups[group] = [];
+
+            groups[group].push(index);
+        }
+
+        return groups;
+    }
+
+    /**
+     * Get columns number based on the composite key of group and key.
+     * @param {string} group 
+     * @param {string} key 
+     * @returns {Number} - column number
+     */
+    getColumnIndex(group, key) {
+        for (const [index, column] of HistoricSalaryUI.BREAKDOWN_COLUMNS.entries()) {
+            if (column.key === key && column.group === group)
+                return index;
+        }
+
+        return -1;
     }
 
     applyBreakdownColumnVisibility() {
@@ -1032,7 +1086,8 @@ class HistoricSalaryUI {
             const visible = this.breakdownColumnVisibility[column.group] !== false;
 
             table.querySelectorAll('tr').forEach(row => {
-                const cell = row.children[column.index];
+                const index = this.getColumnIndex(column.group, column.key);
+                const cell = row.children[index];
 
                 if (cell) {
                     cell.hidden = !visible;
@@ -1047,22 +1102,20 @@ class HistoricSalaryUI {
         const table = document.querySelector(`#${HistoricSalaryUI.DOM_IDS.breakdownTable}`);
         if (!table) return;
 
-        table.querySelectorAll(`.${HistoricSalaryUI.DOM_CLASSES.groupStart}`).forEach(cell => {
-            cell.classList.remove(HistoricSalaryUI.DOM_CLASSES.groupStart);
-        });
-
         for (const groupKey of Object.keys(HistoricSalaryUI.BREAKDOWN_COLUMN_GROUPS)) {
             const firstVisibleColumn = HistoricSalaryUI.BREAKDOWN_COLUMNS.find(column => {
                 if (column.group !== groupKey) return false;
 
-                const header = table.tHead?.rows[0]?.children[column.index];
+                const index = this.getColumnIndex(column.group, column.key);
+                const header = table.tHead?.rows[0]?.children[index];
                 return header && !header.hidden;
             });
 
             if (!firstVisibleColumn) continue;
 
             table.querySelectorAll('tr').forEach(row => {
-                const cell = row.children[firstVisibleColumn.index];
+                const index = this.getColumnIndex(firstVisibleColumn.group, firstVisibleColumn.key);
+                const cell = row.children[index];
 
                 if (cell && !cell.hidden) {
                     cell.classList.add(HistoricSalaryUI.DOM_CLASSES.groupStart);

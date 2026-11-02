@@ -11,6 +11,10 @@
     --bg-ap-self: #ecfdf5d4;
     --bg-ap-dependants: #dcfce7d4;
     --bg-ap-extra: #e2f8e4d4;
+
+    --sticky-year-width: 50px;
+    --sticky-age-width: 40px;
+    --sticky-salary-width: 80px;
 }
 
 [data-theme="dark"] {
@@ -216,7 +220,7 @@ td input {
 
 .breakdown-table th,
 .breakdown-table td {
-    min-width: 72px;
+    min-width: 40px;
     max-width: 150px;
     text-align: right;
 }
@@ -224,18 +228,6 @@ td input {
 .breakdown-table th:first-child,
 .breakdown-table td:first-child {
     text-align: left;
-}
-
-.breakdown-table .sticky-year {
-    width: 72px;
-    min-width: 72px;
-    max-width: 72px;
-}
-
-.breakdown-table .sticky-age {
-    width: 56px;
-    min-width: 56px;
-    max-width: 56px;
 }
 
 /* Sticky header */
@@ -257,10 +249,24 @@ td input {
 
 .breakdown-table .sticky-year {
     left: 0;
+    min-width: var(--sticky-year-width);
+    max-width: var(--sticky-year-width);
 }
 
 .breakdown-table .sticky-age {
-    left: 72px;
+    left: var(--sticky-year-width);
+    min-width: var(--sticky-age-width);
+    max-width: var(--sticky-age-width);
+}
+
+.breakdown-table .sticky-salary {
+    left: calc(var(--sticky-year-width) + var(--sticky-age-width));
+    min-width: var(--sticky-salary-width);
+    max-width: var(--sticky-salary-width);
+}
+
+.breakdown-table .sticky-cpi {
+    left: calc(var(--sticky-year-width) + var(--sticky-age-width) + var(--sticky-salary-width));
 }
 
 .breakdown-table .info {
