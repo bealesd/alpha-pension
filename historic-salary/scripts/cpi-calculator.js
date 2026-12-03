@@ -1,10 +1,26 @@
 import { cpiSeptember } from "../../data/inflation/cpi-september.js";
 
+/**
+ * Adjusts pension values by CPI. Uses the published CPI table, and extends it
+ * with estimated future years at a fallback rate.
+ */
 export class CpiCalculator {
-    cpiLocal = {}
+    /** @type {Record<number, number>} Estimated CPI indexes for years beyond the published table. */
+    cpiLocal = {};
 
     /**
-     * Add future CPI table indexes.
+     * Returns the CPI index for a year, from the published table or the estimated extension.
+     * @param {number} year
+     * @returns {number | undefined}
+     */
+    getCpi(year) {
+        return cpiSeptember[year] ?? this.cpiLocal[year];
+    }
+
+    /**
+     * Extends the CPI table up to `endYear` using `fallbackCpiRate` for any missing years.
+     * @param {{ endYear: number, fallbackCpiRate?: number }} options
+     * @param {number} [options.fallbackCpiRate=1] Yearly inflation, in percent.
      */
     addFutureYearsToCpiData({ endYear, fallbackCpiRate = 1 }) {
         let lastYearInCpiTable = Math.max(...Object.keys(cpiSeptember));
@@ -21,11 +37,11 @@ export class CpiCalculator {
     }
 
     /**
-    * 
-    * 
-    * @returns {number} Adjusted contributions
-    */
-    getCpiAdjustedValue({ startYear, endYear, value}) {
+     * Adjusts a value from `startYear` to `endYear`, applying each year's CPI change in turn.
+     * @param {{ startYear: number, endYear: number, value: number }} options
+     * @returns {number} The adjusted value.
+     */
+    getCpiAdjustedValue({ startYear, endYear, value }) {
         // Example: for 25/26 statement is the latest statement
         // Contributions should not be adjusted
         if (startYear === endYear)
@@ -44,30 +60,26 @@ export class CpiCalculator {
     }
 
     /**
-    * 
-    * 
-    * @returns {number} Adjusted contributions
-    */
+     * Adjusts a value by the CPI change for a single year.
+     * @param {number} year The year the CPI change applies to.
+     * @param {number} value
+     * @returns {number} The adjusted value. Unchanged when no CPI data exists for the year.
+     */
     getSingleYearCpiAdjustedValue(year, value) {
-        const cpiForSchemeStartYear = cpiSeptember[year] ?? this.cpiLocal[year];
-        const cpiForPreviousYear = cpiSeptember[year - 1] ?? this.cpiLocal[year - 1];
-        const cpiFactor = cpiForSchemeStartYear / cpiForPreviousYear;
-        value = Number.isNaN(cpiFactor) ? value : value * cpiFactor;
-        return value;
+        const cpiFactor = this.getCpi(year) / this.getCpi(year - 1);
+        return Number.isNaN(cpiFactor) ? value : value * cpiFactor;
     }
 
     /**
-    * 
-    * 
-    * @returns {number} Adjusted contributions
-    */
+     * The CPI change for a single year, as a percentage.
+     * @param {number} year
+     * @returns {number} The percentage change, or 0 when no CPI data exists for the year.
+     */
     getSingleYearCpi(year) {
-        const cpiForSchemeStartYear = cpiSeptember[year] ?? this.cpiLocal[year];
-        const cpiForPreviousYear = cpiSeptember[year - 1] ?? this.cpiLocal[year - 1];
-        if (Number.isNaN(cpiForSchemeStartYear / cpiForPreviousYear))
+        const cpiFactor = this.getCpi(year) / this.getCpi(year - 1);
+        if (Number.isNaN(cpiFactor))
             return 0;
 
-        const cpiRate = ((cpiForSchemeStartYear / cpiForPreviousYear) - 1) * 100;
-        return cpiRate;
+        return (cpiFactor - 1) * 100;
     }
 }

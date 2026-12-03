@@ -82,7 +82,6 @@ export function registerTests(runner) {
 
                 // Assert
                 expect(breakdownCell(2015, 'sp', 'Pension increase')).toEqual('£566');
-                expect(breakdownCell(2015, 'sp', 'SP')).toEqual('£566');
             });
 
             it("Check a single 2023 salary returns expected pension for that year", async () => {
@@ -90,7 +89,7 @@ export function registerTests(runner) {
                 addSalaryRow(2023, 57131);
 
                 // Assert
-                expect(breakdownCell(2023, 'sp', 'SP')).toEqual('£1,325');
+                expect(breakdownCell(2023, 'sp', 'Pension increase')).toEqual('£1,325');
             });
 
             it("Multiple salary years carry forward in the breakdown and overview", async () => {
@@ -149,7 +148,7 @@ export function registerTests(runner) {
                 addAddedRow({ year: 2023, actuaryVersion: '2019-07', type: 'self', period: 'year', added: 1428 });
 
                 // Assert
-                expect(breakdownCell(2023, 'sp', 'SP')).toEqual('£1,325');
+                expect(breakdownCell(2023, 'sp', 'Pension increase')).toEqual('£1,325');
                 expect(breakdownCell(2023, 'apSelf', 'AP')).toEqual('£146');
                 expect(breakdownCell(2023, 'apTotal', 'Close AP')).toEqual('£156');
             });

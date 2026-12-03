@@ -3,12 +3,38 @@ import { RegularPension } from "../pension-forecast/scripts/regular-pension.js";
 import { AddedPension } from "../scripts/added-pension.js";
 import { MemberTimeline } from "../scripts/member-timeline.js";
 
-// Born 1 January, so the member is exactly `age` on 1 April of the current year.
+/**
+ * @typedef {Object} AddedPensionRow
+ * @property {"self" | "dependants"} type
+ * @property {"year" | "month"} period
+ * @property {number} addedPensionPayment
+ */
+
+/**
+ * @typedef {Object} MemberData
+ * @property {Temporal.PlainDate} dob
+ * @property {number} retirementAge
+ * @property {number} pensionStartAge
+ * @property {number} salary
+ * @property {number} accrued
+ * @property {number} cpi
+ * @property {AddedPensionRow[]} rows
+ */
+
+/**
+ * Date of birth that makes the member exactly `age` on 1 April of the current year.
+ * @param {number} age
+ * @returns {Temporal.PlainDate}
+ */
 function dobForAgeAtSchemeStart(age) {
     return Temporal.PlainDate.from({ year: MemberTimeline.getCurrentYear() - age, month: 1, day: 1 });
 }
 
-function createBaseMemberData() {
+/**
+ * @param {Partial<MemberData>} [overrides]
+ * @returns {MemberData}
+ */
+function createMemberData(overrides = {}) {
     return {
         dob: dobForAgeAtSchemeStart(40),
         retirementAge: 68,
@@ -16,474 +42,340 @@ function createBaseMemberData() {
         salary: 40000,
         accrued: 0,
         cpi: 0.02,
-        rows: []
+        rows: [],
+        ...overrides
     };
 }
+
+/**
+ * Replaces the three pension components and the early payment factor with fixed values,
+ * so TotalPension tests only exercise the combining logic.
+ * @param {(target: object, method: string) => any} spy
+ * @param {TotalPension} sut
+ * @param {{ accrued?: number, regular?: number, added?: number, reduction?: number }} values
+ */
+function stubTotalPensionParts(spy, sut, { accrued = 0, regular = 0, added = 0, reduction = 1 }) {
+    spy(RegularPension.prototype, "convertAccruedToAnnual").and.returnValue(accrued);
+    spy(RegularPension.prototype, "calculate").and.returnValue(regular);
+    spy(AddedPension.prototype, "calculate").and.returnValue(added);
+    spy(sut, "getEarlyPaymentReductionFactors").and.returnValue(reduction);
+}
+
+/**
+ * @param {{ it: Function, describe: Function, expect: Function, spy: Function }} runner
+ */
 export function registerTests(runner) {
-    const {
-        it,
-        fit,
-        xfail,
-        describe,
-        expect,
-        spy,
-        beforeEach,
-        afterEach
-    } = runner;
+    const { it, describe, expect, spy } = runner;
 
     describe("pension-forecast.js Unit Tests", () => {
-        it("Total Pension Converts Accrued Pension To Annual", () => {
-            // Arrange
-            const sut = new TotalPension();
+        describe("TotalPension.calculate", () => {
+            it("Converts accrued pension to annual before combining", () => {
+                const sut = new TotalPension();
+                const memberData = createMemberData();
+                stubTotalPensionParts(spy, sut, { accrued: 6000, regular: 12000, added: 2000, reduction: 0.9 });
 
-            const memberData = createBaseMemberData();
-            spy(RegularPension.prototype, "convertAccruedToAnnual").and.callFake(() => 6000);
-            spy(RegularPension.prototype, "calculate").and.callFake(() => 12000);
-            spy(AddedPension.prototype, "calculate").and.callFake(() => 2000);
-            spy(sut, "getEarlyPaymentReductionFactors").and.returnValue(0.9);
+                const result = sut.calculate(memberData);
 
-            // Act
-            const result = sut.calculate(memberData);
+                expect(RegularPension.prototype.convertAccruedToAnnual).toHaveBeenCalledWith(memberData);
+                expect(result).toEqual(18000);
+            });
 
-            // Assert
-            expect(RegularPension.prototype.convertAccruedToAnnual).toHaveBeenCalledWith(memberData);
-            expect(result).toEqual(18000);
+            it("Applies the early payment reduction factor to the combined pension", () => {
+                const sut = new TotalPension();
+                stubTotalPensionParts(spy, sut, { regular: 10000, reduction: 0.5 });
+
+                const result = sut.calculate(createMemberData());
+
+                expect(result).toBe(5000);
+            });
+
+            it("Rounds the result to whole pounds", () => {
+                const sut = new TotalPension();
+                stubTotalPensionParts(spy, sut, { regular: 1001, reduction: 0.5 });
+
+                const result = sut.calculate(createMemberData());
+
+                expect(result).toBe(501);
+            });
+
+            it("Sums accrued, regular and added pension", () => {
+                const sut = new TotalPension();
+                stubTotalPensionParts(spy, sut, { accrued: 1000, regular: 2000, added: 3000, reduction: 1 });
+
+                const result = sut.calculate(createMemberData());
+
+                expect(result).toBe(6000);
+            });
         });
-        it("Total Pension Applies Early Payment Reduction Factor", () => {
-            // Arrange
-            const sut = new TotalPension();
-            spy(RegularPension.prototype, "convertAccruedToAnnual").and.returnValue(0);
-            spy(RegularPension.prototype, "calculate").and.returnValue(10000);
-            spy(AddedPension.prototype, "calculate").and.returnValue(0);
-            spy(sut, "getEarlyPaymentReductionFactors").and.returnValue(0.5);
 
-            // Act
-            const result = sut.calculate(createBaseMemberData());
+        describe("TotalPension.getEarlyPaymentReductionFactors", () => {
+            it("Is 1 at state pension age", () => {
+                const sut = new TotalPension();
 
-            // Assert
-            expect(result).toBe(5000);
+                expect(sut.getEarlyPaymentReductionFactors(68)).toBe(1);
+            });
+
+            it("Is less than 1 before state pension age", () => {
+                const sut = new TotalPension();
+
+                expect(sut.getEarlyPaymentReductionFactors(55)).toBeLessThan(1);
+            });
         });
-        it("Total Pension Rounds To Whole Pounds", () => {
-            // Arrange
-            const sut = new TotalPension();
-            spy(RegularPension.prototype, "convertAccruedToAnnual").and.returnValue(0);
-            spy(RegularPension.prototype, "calculate").and.returnValue(1001);
-            spy(AddedPension.prototype, "calculate").and.returnValue(0);
-            spy(sut, "getEarlyPaymentReductionFactors").and.returnValue(0.5);
-
-            // Act
-            const result = sut.calculate(createBaseMemberData());
-
-            // Assert
-            expect(result).toBe(501);
-        });
-        it("Total Pension Sums Accrued, Regular And Added Pension", () => {
-            // Arrange
-            const sut = new TotalPension();
-            spy(RegularPension.prototype, "convertAccruedToAnnual").and.returnValue(1000);
-            spy(RegularPension.prototype, "calculate").and.returnValue(2000);
-            spy(AddedPension.prototype, "calculate").and.returnValue(3000);
-            spy(sut, "getEarlyPaymentReductionFactors").and.returnValue(1);
-
-            // Act
-            const result = sut.calculate(createBaseMemberData());
-
-            // Assert
-            expect(result).toBe(6000);
-        });
-        it("Early Payment Reduction Factor Is 1 At State Pension Age", () => {
-            // Arrange
-            const sut = new TotalPension();
-
-            // Act
-            const result = sut.getEarlyPaymentReductionFactors(68);
-
-            // Assert
-            expect(result).toBe(1);
-        });
-        it("Early Payment Reduction Factor Is Less Than 1 Before State Pension Age", () => {
-            // Arrange
-            const sut = new TotalPension();
-
-            // Act
-            const result = sut.getEarlyPaymentReductionFactors(55);
-
-            // Assert
-            expect(result).toBeLessThan(1);
-        });
-    })
+    });
 
     describe("regular-pension.js Unit Tests", () => {
-        it("Regular Pension Is Zero When Salary Is Zero", () => {
-            // Arrange
-            const sut = new RegularPension();
-            const memberData = createBaseMemberData();
-            memberData.salary = 0;
+        describe("RegularPension.calculate", () => {
+            it("Is zero when salary is zero", () => {
+                const sut = new RegularPension();
 
-            // Act
-            const result = sut.calculate(memberData);
+                expect(sut.calculate(createMemberData({ salary: 0 }))).toBe(0);
+            });
 
-            // Assert
-            expect(result).toBe(0);
+            it("Is zero when retiring at scheme start", () => {
+                const sut = new RegularPension();
+
+                expect(sut.calculate(createMemberData({ retirementAge: 40 }))).toBe(0);
+            });
+
+            it("Is one year of contribution with no growth", () => {
+                const sut = new RegularPension();
+
+                const result = Math.round(sut.calculate(createMemberData({ retirementAge: 41, cpi: 0 })));
+
+                expect(result).toBe(928);
+            });
+
+            it("Sums each contribution year", () => {
+                const sut = new RegularPension();
+
+                const result = Math.round(sut.calculate(createMemberData({ retirementAge: 42, cpi: 0 })));
+
+                expect(result).toBe(1856);
+            });
+
+            it("Applies CPI growth to each contribution", () => {
+                const sut = new RegularPension();
+
+                const result = Math.round(sut.calculate(createMemberData({ retirementAge: 41, cpi: 0.5 })));
+
+                expect(result).toBe(1392);
+            });
         });
-        it("Regular Pension Is Zero When Retiring At Scheme Start", () => {
-            // Arrange
-            const sut = new RegularPension();
-            const memberData = createBaseMemberData();
-            memberData.retirementAge = 40;
 
-            // Act
-            const result = sut.calculate(memberData);
+        describe("RegularPension.convertAccruedToAnnual", () => {
+            it("Returns zero when there is no accrued pension", () => {
+                const sut = new RegularPension();
 
-            // Assert
-            expect(result).toBe(0);
-        });
-        it("Regular Pension Is One Year Contribution With No Growth", () => {
-            // Arrange
-            const sut = new RegularPension();
-            const memberData = createBaseMemberData();
-            memberData.retirementAge = 41;
-            memberData.cpi = 0;
+                expect(sut.convertAccruedToAnnual(createMemberData({ accrued: 0 }))).toBe(0);
+            });
 
-            // Act
-            const result = Math.round(sut.calculate(memberData));
+            it("Grows accrued pension to retirement", () => {
+                const sut = new RegularPension();
 
-            // Assert
-            expect(result).toBe(928);
-        });
-        it("Regular Pension Sums Each Contribution Year", () => {
-            // Arrange
-            const sut = new RegularPension();
-            const memberData = createBaseMemberData();
-            memberData.retirementAge = 42;
-            memberData.cpi = 0;
+                const result = sut.convertAccruedToAnnual(createMemberData({ accrued: 100, retirementAge: 41, cpi: 0.5 }));
 
-            // Act
-            const result = Math.round(sut.calculate(memberData));
+                expect(result).toBe(150);
+            });
 
-            // Assert
-            expect(result).toBe(1856);
-        });
-        it("Regular Pension Applies CPI Growth To Each Contribution", () => {
-            // Arrange
-            const sut = new RegularPension();
-            const memberData = createBaseMemberData();
-            memberData.retirementAge = 41;
-            memberData.cpi = 0.5;
+            it("Returns accrued pension unchanged when retiring at scheme start", () => {
+                const sut = new RegularPension();
 
-            // Act
-            const result = Math.round(sut.calculate(memberData));
+                const result = sut.convertAccruedToAnnual(createMemberData({ accrued: 100, retirementAge: 40 }));
 
-            // Assert
-            expect(result).toBe(1392);
-        });
-        it("Convert Accrued To Annual Returns Zero When No Accrued Pension", () => {
-            // Arrange
-            const sut = new RegularPension();
-            const memberData = createBaseMemberData();
-            memberData.accrued = 0;
-
-            // Act
-            const result = sut.convertAccruedToAnnual(memberData);
-
-            // Assert
-            expect(result).toBe(0);
-        });
-        it("Convert Accrued To Annual Grows Accrued Pension To Retirement", () => {
-            // Arrange
-            const sut = new RegularPension();
-            const memberData = createBaseMemberData();
-            memberData.accrued = 100;
-            memberData.retirementAge = 41;
-            memberData.cpi = 0.5;
-
-            // Act
-            const result = sut.convertAccruedToAnnual(memberData);
-
-            // Assert
-            expect(result).toBe(150);
-        });
-        it("Convert Accrued To Annual Returns Accrued Pension When Retiring At Scheme Start", () => {
-            // Arrange
-            const sut = new RegularPension();
-            const memberData = createBaseMemberData();
-            memberData.accrued = 100;
-            memberData.retirementAge = 40;
-
-            // Act
-            const result = sut.convertAccruedToAnnual(memberData);
-
-            // Assert
-            expect(result).toBe(100);
+                expect(result).toBe(100);
+            });
         });
     });
 
     describe("member-timeline.js Unit Tests", () => {
-        it("Member Age At Date Is Full Years Completed", () => {
-            // Arrange
-            const dob = Temporal.PlainDate.from("1980-06-15");
+        describe("MemberTimeline", () => {
+            it("Member age at date is full years completed", () => {
+                const dob = Temporal.PlainDate.from("1980-06-15");
 
-            // Act
-            const result = MemberTimeline.getMemberAgeAtDate(dob, Temporal.PlainDate.from("2020-04-01"));
+                expect(MemberTimeline.getMemberAgeAtDate(dob, Temporal.PlainDate.from("2020-04-01"))).toBe(39);
+            });
 
-            // Assert
-            expect(result).toBe(39);
-        });
-        it("Scheme Dates For Year Run From 1 April To 31 March", () => {
-            // Arrange
-            const schemeStartYear = 2019;
+            it("Scheme dates for a year run from 1 April to 31 March", () => {
+                const { schemeStartDate, schemeEndDate } = MemberTimeline.getSchemeDatesForYear(2019);
 
-            // Act
-            const result = MemberTimeline.getSchemeDatesForYear(schemeStartYear);
+                expect(schemeStartDate.toString()).toBe("2019-04-01");
+                expect(schemeEndDate.toString()).toBe("2020-03-31");
+            });
 
-            // Assert
-            expect(result.schemeStartDate.toString()).toBe("2019-04-01");
-            expect(result.schemeEndDate.toString()).toBe("2020-03-31");
-        });
-        it("April Firsts Counted Up To 68th Birthday", () => {
-            // Arrange
-            const dob = Temporal.PlainDate.from("1980-06-15");
-            const schemeEndDate = Temporal.PlainDate.from("2020-03-31");
+            it("Counts April firsts up to 68th birthday", () => {
+                const dob = Temporal.PlainDate.from("1980-06-15");
+                const schemeEndDate = Temporal.PlainDate.from("2020-03-31");
 
-            // Act
-            const result = MemberTimeline.getAprilFirsts(dob, schemeEndDate);
+                expect(MemberTimeline.getAprilFirsts(dob, schemeEndDate)).toBe(29);
+            });
 
-            // Assert
-            expect(result).toBe(29);
-        });
-        it("April Firsts Excludes Year Before 68th Birthday Falls Before 1 April", () => {
-            // Arrange
-            const dob = Temporal.PlainDate.from("1980-03-15");
-            const schemeEndDate = Temporal.PlainDate.from("2020-04-02");
+            it("Excludes a year when the 68th birthday falls before 1 April", () => {
+                const dob = Temporal.PlainDate.from("1980-03-15");
+                const schemeEndDate = Temporal.PlainDate.from("2020-04-02");
 
-            // Act
-            const result = MemberTimeline.getAprilFirsts(dob, schemeEndDate);
+                expect(MemberTimeline.getAprilFirsts(dob, schemeEndDate)).toBe(27);
+            });
 
-            // Assert
-            expect(result).toBe(27);
-        });
-        it("Age At Scheme Start Is Age On 1 April Of Current Year", () => {
-            // Arrange
-            const dob = dobForAgeAtSchemeStart(40);
+            it("Age at scheme start is age on 1 April of the current year", () => {
+                expect(MemberTimeline.getAgeAtSchemeStart(dobForAgeAtSchemeStart(40))).toBe(40);
+            });
 
-            // Act
-            const result = MemberTimeline.getAgeAtSchemeStart(dob);
-
-            // Assert
-            expect(result).toBe(40);
-        });
-        it("Current Year Matches Today", () => {
-            // Act
-            const result = MemberTimeline.getCurrentYear();
-
-            // Assert
-            expect(result).toBe(Temporal.Now.plainDateISO().year);
+            it("Current year matches today", () => {
+                expect(MemberTimeline.getCurrentYear()).toBe(Temporal.Now.plainDateISO().year);
+            });
         });
     });
 
     describe("added-pension.js Unit Tests", () => {
-        it("Added Pension Is Zero With No Rows", () => {
-            // Arrange
-            const sut = new AddedPension();
+        describe("AddedPension.calculate", () => {
+            it("Is zero with no rows", () => {
+                const sut = new AddedPension();
 
-            // Act
-            const result = sut.calculate(createBaseMemberData());
+                expect(sut.calculate(createMemberData())).toBe(0);
+            });
 
-            // Assert
-            expect(result).toBe(0);
+            it("Is zero with a zero payment", () => {
+                const sut = new AddedPension();
+                const memberData = createMemberData({
+                    rows: [{ type: "self", period: "month", addedPensionPayment: 0 }]
+                });
+
+                expect(sut.calculate(memberData)).toBe(0);
+            });
+
+            it("Treats a monthly payment and the equivalent yearly payment the same", () => {
+                const sut = new AddedPension();
+                const monthly = createMemberData({
+                    rows: [{ type: "self", period: "month", addedPensionPayment: 100 }]
+                });
+                const yearly = createMemberData({
+                    rows: [{ type: "self", period: "year", addedPensionPayment: 1200 }]
+                });
+
+                expect(sut.calculate(monthly)).toBe(sut.calculate(yearly));
+            });
+
+            it("Adds each row using the same scheme year", () => {
+                const sut = new AddedPension();
+                const single = createMemberData({
+                    rows: [{ type: "self", period: "year", addedPensionPayment: 1000 }]
+                });
+                const double = createMemberData({
+                    rows: [
+                        { type: "self", period: "year", addedPensionPayment: 1000 },
+                        { type: "self", period: "year", addedPensionPayment: 1000 }
+                    ]
+                });
+
+                expect(Math.round(sut.calculate(double))).toBe(Math.round(sut.calculate(single) * 2));
+            });
         });
-        it("Added Pension Is Zero With Zero Payment", () => {
-            // Arrange
-            const sut = new AddedPension();
-            const memberData = createBaseMemberData();
-            memberData.rows = [{ type: "self", period: "month", addedPensionPayment: 0 }];
 
-            // Act
-            const result = sut.calculate(memberData);
+        describe("AddedPension.calculateAddedPensionForYearForGivenAge", () => {
+            it("Divides contributions by the combined factor", () => {
+                const sut = new AddedPension();
+                spy(sut, "getAddedPensionByPeriodicalContributionFactors").and.returnValue(2);
+                spy(sut, "getAddedPensionRevaluationFactorByYears").and.returnValue(4);
 
-            // Assert
-            expect(result).toBe(0);
+                const result = sut.calculateAddedPensionForYearForGivenAge(
+                    1000, "self", dobForAgeAtSchemeStart(40), MemberTimeline.getCurrentYear()
+                );
+
+                expect(result).toBe(125);
+            });
+
+            it("Uses the requested actuary version", () => {
+                const sut = new AddedPension();
+                const factorSpy = spy(sut, "getAddedPensionByPeriodicalContributionFactors").and.callThrough();
+
+                sut.calculateAddedPensionForYearForGivenAge(
+                    1000, "self", dobForAgeAtSchemeStart(40), MemberTimeline.getCurrentYear(), "2019-07"
+                );
+
+                expect(factorSpy).toHaveBeenCalledWith(40, "self", "2019-07");
+            });
         });
-        it("Added Pension Treats Monthly And Yearly Payments Equally", () => {
-            // Arrange
-            const sut = new AddedPension();
-            const monthly = createBaseMemberData();
-            monthly.rows = [{ type: "self", period: "month", addedPensionPayment: 100 }];
-            const yearly = createBaseMemberData();
-            yearly.rows = [{ type: "self", period: "year", addedPensionPayment: 1200 }];
 
-            // Act
-            const resultMonthly = sut.calculate(monthly);
-            const resultYearly = sut.calculate(yearly);
+        describe("AddedPension factors", () => {
+            it("Contribution factor differs by actuary version", () => {
+                const sut = new AddedPension();
 
-            // Assert
-            expect(resultMonthly).toBe(resultYearly);
-        });
-        it("Added Pension Adds Each Row Using The Same Scheme Year", () => {
-            // Arrange
-            const sut = new AddedPension();
-            const single = createBaseMemberData();
-            single.rows = [{ type: "self", period: "year", addedPensionPayment: 1000 }];
-            const double = createBaseMemberData();
-            double.rows = [
-                { type: "self", period: "year", addedPensionPayment: 1000 },
-                { type: "self", period: "year", addedPensionPayment: 1000 }
-            ];
+                const factor2025 = sut.getAddedPensionByPeriodicalContributionFactors(40, "self", "2025-02");
+                const factor2019 = sut.getAddedPensionByPeriodicalContributionFactors(40, "self", "2019-07");
 
-            // Act
-            const resultDouble = Math.round(sut.calculate(double));
+                expect(factor2025 === factor2019).toBeFalse();
+            });
 
-            // Assert
-            expect(resultDouble).toBe(Math.round(sut.calculate(single) * 2));
-        });
-        it("Calculate Added Pension For Year Divides Contributions By Combined Factor", () => {
-            // Arrange
-            const sut = new AddedPension();
-            spy(sut, "getAddedPensionByPeriodicalContributionFactors").and.returnValue(2);
-            spy(sut, "getAddedPensionRevaluationFactorByYears").and.returnValue(4);
+            it("Revaluation factor is looked up by number of Aprils", () => {
+                const sut = new AddedPension();
 
-            // Act
-            const result = sut.calculateAddedPensionForYearForGivenAge(1000, "self", dobForAgeAtSchemeStart(40), MemberTimeline.getCurrentYear());
+                expect(sut.getAddedPensionRevaluationFactorByYears(20, "2025-02")).toBe(1.49);
+            });
 
-            // Assert
-            expect(result).toBe(125);
-        });
-        it("Calculate Added Pension For Year Uses Requested Actuary Version", () => {
-            // Arrange
-            const sut = new AddedPension();
-            const factorSpy = spy(sut, "getAddedPensionByPeriodicalContributionFactors").and.callThrough();
+            it("Dependants contribution factor is higher than self", () => {
+                const sut = new AddedPension();
 
-            // Act
-            sut.calculateAddedPensionForYearForGivenAge(1000, "self", dobForAgeAtSchemeStart(40), MemberTimeline.getCurrentYear(), "2019-07");
+                const self = sut.getAddedPensionByPeriodicalContributionFactors(40, "self", "2025-02");
+                const dependants = sut.getAddedPensionByPeriodicalContributionFactors(40, "dependants", "2025-02");
 
-            // Assert
-            expect(factorSpy).toHaveBeenCalledWith(40, "self", "2019-07");
-        });
-        it("Contribution Factor Differs By Actuary Version", () => {
-            // Arrange
-            const sut = new AddedPension();
-
-            // Act
-            const factor2025 = sut.getAddedPensionByPeriodicalContributionFactors(40, "self", "2025-02");
-            const factor2019 = sut.getAddedPensionByPeriodicalContributionFactors(40, "self", "2019-07");
-
-            // Assert
-            expect(factor2025 === factor2019).toBeFalse();
-        });
-        it("Revaluation Factor Is Looked Up By Number Of Aprils", () => {
-            // Arrange
-            const sut = new AddedPension();
-
-            // Act
-            const result = sut.getAddedPensionRevaluationFactorByYears(20, "2025-02");
-
-            // Assert
-            expect(result).toBe(1.49);
-        });
-        it("Dependants Contribution Factor Is Higher Than Self", () => {
-            // Arrange
-            const sut = new AddedPension();
-
-            // Act
-            const self = sut.getAddedPensionByPeriodicalContributionFactors(40, "self", "2025-02");
-            const dependants = sut.getAddedPensionByPeriodicalContributionFactors(40, "dependants", "2025-02");
-
-            // Assert
-            expect(dependants).toBeGreaterThan(self);
+                expect(dependants).toBeGreaterThan(self);
+            });
         });
     });
 
     describe("pension-forecast.js Integration Tests", () => {
-        it("Total Pension Is Zero With No Salary, Accrued Or Added Pension", () => {
-            // Arrange
-            const sut = new TotalPension();
-            const memberData = createBaseMemberData();
-            memberData.salary = 0;
+        describe("TotalPension.calculate with real components", () => {
+            it("Is zero with no salary, accrued or added pension", () => {
+                const sut = new TotalPension();
 
-            // Act
-            const result = sut.calculate(memberData);
+                expect(sut.calculate(createMemberData({ salary: 0 }))).toBe(0);
+            });
 
-            // Assert
-            expect(result).toBe(0);
-        });
-        it("Accrued Pension Increases Result", () => {
-            // Arrange
-            const sut = new TotalPension();
-            const withoutAccrued = createBaseMemberData();
-            const withAccrued = createBaseMemberData();
-            withAccrued.accrued = 1000;
+            it("Increases with accrued pension", () => {
+                const sut = new TotalPension();
 
-            // Act
-            const resultWithout = sut.calculate(withoutAccrued);
-            const resultWith = sut.calculate(withAccrued);
+                const without = sut.calculate(createMemberData());
+                const withAccrued = sut.calculate(createMemberData({ accrued: 1000 }));
 
-            // Assert
-            expect(resultWith).toBeGreaterThan(resultWithout);
-        });
-        it("Added Pension Increases Result", () => {
-            // Arrange
-            const sut = new TotalPension();
-            const withoutAdded = createBaseMemberData();
-            const withAdded = createBaseMemberData();
-            withAdded.rows = [{ type: "self", period: "month", addedPensionPayment: 1000 }];
+                expect(withAccrued).toBeGreaterThan(without);
+            });
 
-            // Act
-            const resultWithout = sut.calculate(withoutAdded);
-            const resultWith = sut.calculate(withAdded);
+            it("Increases with self added pension", () => {
+                const sut = new TotalPension();
+                const withAdded = createMemberData({
+                    rows: [{ type: "self", period: "month", addedPensionPayment: 1000 }]
+                });
 
-            // Assert
-            expect(resultWith).toBeGreaterThan(resultWithout);
-        });
-        it("Dependants Added Pension Increases Result", () => {
-            // Arrange
-            const sut = new TotalPension();
-            const withoutAdded = createBaseMemberData();
-            const withAdded = createBaseMemberData();
-            withAdded.rows = [{ type: "dependants", period: "year", addedPensionPayment: 1000 }];
+                expect(sut.calculate(withAdded)).toBeGreaterThan(sut.calculate(createMemberData()));
+            });
 
-            // Act
-            const resultWithout = sut.calculate(withoutAdded);
-            const resultWith = sut.calculate(withAdded);
+            it("Increases with dependants added pension", () => {
+                const sut = new TotalPension();
+                const withAdded = createMemberData({
+                    rows: [{ type: "dependants", period: "year", addedPensionPayment: 1000 }]
+                });
 
-            // Assert
-            expect(resultWith).toBeGreaterThan(resultWithout);
-        });
-        it("Retiring Earlier Reduces Pension", () => {
-            // Arrange
-            const sut = new TotalPension();
+                expect(sut.calculate(withAdded)).toBeGreaterThan(sut.calculate(createMemberData()));
+            });
 
-            const memberData = createBaseMemberData();
-            memberData.rows = [{ type: "self", period: "month", addedPensionPayment: 500 }];
+            it("Retiring earlier reduces the pension", () => {
+                const sut = new TotalPension();
+                const rows = [{ type: "self", period: "month", addedPensionPayment: 500 }];
 
-            const memberDataEarlyRetirement = createBaseMemberData();
-            memberDataEarlyRetirement.rows = [{ type: "self", period: "month", addedPensionPayment: 500 }];
-            memberDataEarlyRetirement.retirementAge = 55;
-            memberDataEarlyRetirement.pensionStartAge = 55;
+                const atStatePensionAge = sut.calculate(createMemberData({ rows }));
+                const early = sut.calculate(createMemberData({ rows, retirementAge: 55, pensionStartAge: 55 }));
 
-            // Act
-            const result = sut.calculate(memberData);
-            const resultEarlyRetirement = sut.calculate(memberDataEarlyRetirement);
+                expect(early).toBeLessThan(atStatePensionAge);
+            });
 
-            // Assert
-            expect(resultEarlyRetirement).toBeLessThan(result);
-        });
-        it("Higher Salary Increases Pension", () => {
-            // Arrange
-            const sut = new TotalPension();
+            it("A higher salary increases the pension", () => {
+                const sut = new TotalPension();
 
-            const memberDataLowSalary = createBaseMemberData();
-            memberDataLowSalary.salary = 30000;
-            const memberDataHighSalary = createBaseMemberData();
-            memberDataHighSalary.salary = 60000;
+                const high = sut.calculate(createMemberData({ salary: 60000 }));
+                const low = sut.calculate(createMemberData({ salary: 30000 }));
 
-            // Act
-            const resultHighSalary = sut.calculate(memberDataHighSalary);
-            const resultLowSalary = sut.calculate(memberDataLowSalary);
-
-            // Assert
-            expect(resultHighSalary).toBeGreaterThan(resultLowSalary);
+                expect(high).toBeGreaterThan(low);
+            });
         });
     });
-
 }
-

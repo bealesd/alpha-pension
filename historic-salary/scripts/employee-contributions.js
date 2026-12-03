@@ -10,7 +10,6 @@ export class EmployeeContributions {
      * @returns {number} The cost in GBP
      */
     static calculateCost(year, salary) {
-        contributionRates
         if (!salary || salary <= 0) return 0;
 
         const knownYears = Object.keys(contributionRates).map(Number).sort((a, b) => a - b);
