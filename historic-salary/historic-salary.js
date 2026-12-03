@@ -255,7 +255,7 @@ class HistoricSalaryUI {
         { group: 'info', key: 'cpi', headerHtml: 'CPI' },
 
         { group: 'sp', key: 'openSp', headerHtml: 'Open SP' },
-        { group: 'sp', key: 'salary', headerHtml: 'Contribution' },
+        { group: 'sp', key: 'salary', headerHtml: 'Pension increase' },
         { group: 'sp', key: 'sp', headerHtml: 'SP' },
         { group: 'sp', key: 'spRise', headerHtml: 'SP Rise' },
         { group: 'sp', key: 'closeSp', headerHtml: 'Close SP' },

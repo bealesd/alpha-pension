@@ -23,9 +23,10 @@ export class AddedPension {
         for (let currentAge = ageAtSchemeStart; currentAge < memberData.retirementAge; currentAge++) {
             if (currentAge >= stopAge) continue;
 
+            const schemeStartYear = currentSchemaStartYear++;
             memberData.rows.forEach(row => {
                 const addedPensionPaymentYearly = row.period === "month" ? row.addedPensionPayment * 12 : row.addedPensionPayment;
-                const purchasedUnits = this.calculateAddedPensionForYearForGivenAge(addedPensionPaymentYearly, row.type, memberData.dob, currentSchemaStartYear++, '2025-02');
+                const purchasedUnits = this.calculateAddedPensionForYearForGivenAge(addedPensionPaymentYearly, row.type, memberData.dob, schemeStartYear, '2025-02');
                 const growthFactor = Math.pow(1 + memberData.cpi, memberData.retirementAge - currentAge);
                 totalAdded += purchasedUnits * growthFactor;
             });
