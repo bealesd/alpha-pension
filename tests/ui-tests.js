@@ -187,6 +187,54 @@ export function registerTests(runner) {
             });
         });
 
+        describe("Legend and column headers", () => {
+            it("Legend lists the salary and added pension groups with the same names as the column toggles", async () => {
+                // Assert
+                expect(legendEntries().map(entry => entry.label)).toEqual([
+                    'Salary Pension',
+                    'SP Present Value',
+                    'AP Total',
+                    'AP Present Value',
+                    'AP Self',
+                    'AP Dependants'
+                ]);
+            });
+
+            it("Each legend item has the same name as its column group toggle", async () => {
+                // Assert
+                for (const entry of legendEntries()) {
+                    expect(entry.label).toEqual(toggleLabel(entry.group));
+                }
+            });
+
+            it("Each legend item has breakdown columns under the same group", async () => {
+                // Assert
+                for (const entry of legendEntries()) {
+                    expect(iFrameDocument.querySelectorAll(`#breakdown-table thead th.${entry.group}`).length).toBeGreaterThan(0);
+                }
+            });
+
+            it("Hiding a column group also hides its legend item", async () => {
+                // Act
+                toggleGroup('apSelf', false);
+
+                // Assert
+                expect(legendItemVisible('apSelf')).toBeFalse();
+                expect(legendItemVisible('apTotal')).toBeTrue();
+            });
+
+            it("Showing a hidden column group shows its legend item again", async () => {
+                // Arrange
+                toggleGroup('apSelf', false);
+
+                // Act
+                toggleGroup('apSelf', true);
+
+                // Assert
+                expect(legendItemVisible('apSelf')).toBeTrue();
+            });
+        });
+
         describe("Import and export", () => {
             it("Export downloads a JSON backup of the salary and added pension rows", async () => {
                 // Arrange
@@ -289,6 +337,7 @@ async function loadHistoricSalaryIframe() {
     document.body.appendChild(iframe);
 
     await iframeLoaded;
+    await waitFor(() => iframe.contentDocument?.getElementById('add-added-row') && iframe.contentDocument.getElementById('add-salary-row'));
     refreshFrameReferences();
 }
 
@@ -356,6 +405,25 @@ function breakdownRowCount() {
 function breakdownRowLabels() {
     return [...iFrameDocument.querySelectorAll('#breakdown-table tbody tr')]
         .map(tr => tr.firstElementChild.textContent.trim());
+}
+
+function legendEntries() {
+    return [...iFrameDocument.querySelectorAll('.table-legend .legend-item')]
+        .map(item => ({ group: item.dataset.columnGroup, label: item.textContent.trim() }));
+}
+
+function toggleLabel(group) {
+    return iFrameDocument.querySelector(`input[data-column-group="${group}"]`).closest('label').textContent.trim();
+}
+
+function toggleGroup(group, visible) {
+    const input = /** @type {HTMLInputElement} */ (iFrameDocument.querySelector(`input[data-column-group="${group}"]`));
+    if (input.checked !== visible) input.click();
+}
+
+function legendItemVisible(group) {
+    const item = /** @type {HTMLElement} */ (iFrameDocument.querySelector(`.table-legend .legend-item[data-column-group="${group}"]`));
+    return iFrameDocument.defaultView.getComputedStyle(item).display !== 'none';
 }
 
 function yearLabel(year) {

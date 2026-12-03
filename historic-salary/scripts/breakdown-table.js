@@ -231,6 +231,17 @@ export class BreakdownTable {
         });
 
         this.updateVisibleGroupStarts();
+        this.applyLegendVisibility();
+    }
+
+    /**
+     * Hides the legend item for any group whose columns are hidden.
+     */
+    applyLegendVisibility() {
+        document.querySelectorAll('.table-legend .legend-item[data-column-group]').forEach(item => {
+            const groupKey = /** @type {HTMLElement} */ (item).dataset.columnGroup ?? '';
+            item.hidden = !this.isGroupVisible(groupKey);
+        });
     }
 
     /**

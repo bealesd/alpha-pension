@@ -136,6 +136,10 @@ td input {
     color: var(--color-text);
 }
 
+.legend-item[hidden] {
+    display: none;
+}
+
 .legend-sp {
     background: var(--bg-sp);
 }
