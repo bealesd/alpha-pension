@@ -63,6 +63,41 @@ By using or modifying this code for commercial purposes, you agree to this condi
 
 ---
 
+## Running the Tests
+
+The tests run in the browser using [js-test](https://github.com/bealesd/js-test). There are two suites:
+
+* **Unit tests** (`tests/test-runner.html`): calculation logic in `scripts/`.
+* **UI tests** (`tests/test-runner-ui.html`): the historic salary tool, driven through its page.
+
+### In the browser
+
+Serve the repository over HTTP, not `file://`, with caching disabled so stale scripts and styles aren't used:
+
+```bash
+npx --yes http-server@14.1.1 . -a 127.0.0.1 -p 5501 -c-1
+```
+
+Then open `http://127.0.0.1:5501/tests/test-runner.html` or `http://127.0.0.1:5501/tests/test-runner-ui.html`. Run one test page at a time in a single tab, because the UI tests share `localStorage` with the app under test.
+
+### From the command line
+
+This needs Node.js 24 and npm. Install the dependencies once, then run both suites:
+
+```bash
+npm ci
+npx playwright install --with-deps chromium
+npm run test:browser
+```
+
+`npm run test:browser` starts its own server on a free port, runs both suites headlessly with `js-test-browser`, and exits with:
+
+* `0`: all tests passed
+* `1`: one or more tests failed, or no tests ran
+* `2`: setup, navigation, timeout or browser error
+
+CI runs the same command on every pull request and on pushes to `main` (see `.github/workflows/tests.yml`).
+
 ## Contributing
 
 Contributions are welcome. Feel free to:
