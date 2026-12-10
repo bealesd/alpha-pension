@@ -1,0 +1,9 @@
+{
+  "scripts": {
+    "test:browser": "node scripts/browser-tests.mjs"
+  },
+  "devDependencies": {
+    "http-server": "^14.1.1",
+    "js-test": "github:bealesd/js-test#00e36cfbb4accb2960bea7075315c36b3e89da42"
+  }
+}
