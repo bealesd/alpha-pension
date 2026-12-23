@@ -346,9 +346,22 @@ td input {
     isolation: isolate;
 }
 
-/* Keep hover state opaque on sticky cells too */
+/* Keep selection and hover states continuous across sticky and scrolling cells. */
+.breakdown-table tr.table-row-selected td,
+.breakdown-table tr.table-row-selected td.sticky-col {
+    background:
+        linear-gradient(rgba(99, 102, 241, 0.14), rgba(99, 102, 241, 0.14)),
+        var(--color-bg) !important;
+}
+
 .breakdown-table tbody tr:hover td.sticky-col {
     background: var(--color-bg-hover) !important;
+}
+
+.breakdown-table tbody tr.table-row-selected:hover td.sticky-col {
+    background:
+        linear-gradient(rgba(99, 102, 241, 0.14), rgba(99, 102, 241, 0.14)),
+        var(--color-bg) !important;
 }
 
 .breakdown-table .sticky-col {

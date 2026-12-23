@@ -108,9 +108,24 @@ export default class TableEnhancer {
                 box-shadow: 0 0 0 3px var(--color-primary-ring, rgba(99, 102, 241, 0.12));
             }
 
-            tr.table-row-selected {
-                outline: 2px solid var(--color-primary, #4f46e5);
-                outline-offset: -2px;
+            tr.table-row-selected td {
+                box-shadow:
+                    inset 0 1px 0 var(--color-primary, #4f46e5),
+                    inset 0 -1px 0 var(--color-primary, #4f46e5);
+            }
+
+            tr.table-row-selected td:first-child {
+                box-shadow:
+                    inset 1px 0 0 var(--color-primary, #4f46e5),
+                    inset 0 1px 0 var(--color-primary, #4f46e5),
+                    inset 0 -1px 0 var(--color-primary, #4f46e5);
+            }
+
+            tr.table-row-selected td:last-child {
+                box-shadow:
+                    inset -1px 0 0 var(--color-primary, #4f46e5),
+                    inset 0 1px 0 var(--color-primary, #4f46e5),
+                    inset 0 -1px 0 var(--color-primary, #4f46e5);
             }
         `;
 
