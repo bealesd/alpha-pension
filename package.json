@@ -1,5 +1,6 @@
 {
   "scripts": {
+    "serve": "http-server . -a 127.0.0.1 -p 5501 -c-1",
     "test:browser": "node scripts/browser-tests.mjs"
   },
   "devDependencies": {

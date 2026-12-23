@@ -46,6 +46,7 @@ export const DOM_CLASSES = Object.freeze({
     groupStart: 'group-start',
 
     info: 'info',
+    total: 'total',
     spInfo: 'sp-info',
     spInfoExtra: 'sp-info-extra',
     apInfo: 'ap-info',

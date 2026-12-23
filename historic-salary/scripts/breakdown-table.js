@@ -66,6 +66,8 @@ export class BreakdownTable {
 
         this.renderHeaders();
         this.renderColumnControls();
+        this.observeThemeChanges();
+        this.observeHorizontalScroll();
     }
 
     /**
@@ -85,8 +87,8 @@ export class BreakdownTable {
                 cellHtml([DOM_CLASSES.apInfoExtra], formatCurrency(row.apTotal.closingAdjustedToPresent)),
                 ...renderApLedgerCells(row.apSelf, ADDED_PENSION_GROUP.SELF),
                 ...renderApLedgerCells(row.apDependants, ADDED_PENSION_GROUP.DEPENDANTS),
-                cellHtml([DOM_CLASSES.info, DOM_CLASSES.groupStart], formatCurrency(row.totalAdjustedToPresent)),
-                cellHtml([DOM_CLASSES.info], formatCurrency(row.cumulativeAdjustedToPresent))
+                cellHtml([DOM_CLASSES.total, DOM_CLASSES.groupStart], formatCurrency(row.totalAdjustedToPresent)),
+                cellHtml([DOM_CLASSES.total], formatCurrency(row.cumulativeAdjustedToPresent))
             ];
 
             const tr = document.createElement('tr');
@@ -97,6 +99,33 @@ export class BreakdownTable {
         this.enhance();
         this.applyColumnVisibility();
         this.enhancedTable?.refresh();
+    }
+
+    observeThemeChanges() {
+        this.applyStickyHeaderTheme();
+        new MutationObserver(() => this.applyStickyHeaderTheme())
+            .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    }
+
+    observeHorizontalScroll() {
+        const wrapper = document.querySelector('.breakdown-wrapper');
+        if (!wrapper) return;
+
+        const syncScrolledState = () => {
+            wrapper.classList.toggle('is-scrolled-right', wrapper.scrollLeft > 0);
+        };
+
+        wrapper.addEventListener('scroll', syncScrolledState, { passive: true });
+        syncScrolledState();
+    }
+
+    applyStickyHeaderTheme() {
+        const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+        document.querySelectorAll('#breakdown-table thead th.sticky-col').forEach(header => {
+            header.style.setProperty('background', dark ? '#1e2430' : '#f8fafc', 'important');
+            header.style.setProperty('border-top', '3px solid #94a3b8', 'important');
+            header.style.setProperty('box-shadow', 'none', 'important');
+        });
     }
 
     /**
@@ -180,6 +209,7 @@ export class BreakdownTable {
         for (const [groupKey, group] of Object.entries(BREAKDOWN_COLUMN_GROUPS)) {
             const label = document.createElement('label');
             label.className = DOM_CLASSES.columnToggle;
+            label.dataset.columnGroup = groupKey;
 
             const input = document.createElement('input');
             input.type = 'checkbox';
@@ -231,17 +261,6 @@ export class BreakdownTable {
         });
 
         this.updateVisibleGroupStarts();
-        this.applyLegendVisibility();
-    }
-
-    /**
-     * Hides the legend item for any group whose columns are hidden.
-     */
-    applyLegendVisibility() {
-        document.querySelectorAll('.table-legend .legend-item[data-column-group]').forEach(item => {
-            const groupKey = /** @type {HTMLElement} */ (item).dataset.columnGroup ?? '';
-            item.hidden = !this.isGroupVisible(groupKey);
-        });
     }
 
     /**
@@ -250,6 +269,12 @@ export class BreakdownTable {
     updateVisibleGroupStarts() {
         const table = document.getElementById(DOM_IDS.breakdownTable);
         if (!table) return;
+
+        table.querySelectorAll('tr').forEach(row => {
+            row.querySelectorAll(`.${DOM_CLASSES.groupStart}`).forEach(cell => {
+                cell.classList.remove(DOM_CLASSES.groupStart);
+            });
+        });
 
         for (const groupKey of Object.keys(BREAKDOWN_COLUMN_GROUPS)) {
             const firstVisibleIndex = BREAKDOWN_COLUMNS.findIndex((column, index) => {

@@ -63,6 +63,22 @@ By using or modifying this code for commercial purposes, you agree to this condi
 
 ---
 
+## Running Locally
+
+This needs Node.js 24 and npm. Install the project dependencies once:
+
+```bash
+npm ci
+```
+
+Start the local website server:
+
+```bash
+npm run serve
+```
+
+Then open `http://127.0.0.1:5501/`. Stop the server with `Ctrl+C`.
+
 ## Running the Tests
 
 The tests run in the browser using [js-test](https://github.com/bealesd/js-test). There are two suites:
@@ -75,7 +91,8 @@ The tests run in the browser using [js-test](https://github.com/bealesd/js-test)
 Serve the repository over HTTP, not `file://`, with caching disabled so stale scripts and styles aren't used:
 
 ```bash
-npx --yes http-server@14.1.1 . -a 127.0.0.1 -p 5501 -c-1
+npm ci
+npm run serve
 ```
 
 Then open `http://127.0.0.1:5501/tests/test-runner.html` or `http://127.0.0.1:5501/tests/test-runner-ui.html`. Run one test page at a time in a single tab, because the UI tests share `localStorage` with the app under test.

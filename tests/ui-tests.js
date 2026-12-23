@@ -187,43 +187,55 @@ export function registerTests(runner) {
             });
         });
 
-        describe("Legend and column headers", () => {
-            it("Legend lists the salary and added pension groups with the same names as the column toggles", async () => {
+        describe("Column controls and headers", () => {
+            it("Lists every breakdown column group as a checkbox control", async () => {
                 // Assert
-                expect(legendEntries().map(entry => entry.label)).toEqual([
-                    'Salary Pension',
-                    'SP Present Value',
-                    'AP Total',
-                    'AP Present Value',
-                    'AP Self',
-                    'AP Dependants'
-                ]);
-            });
+                const expectedLabels = {
+                    info: 'Info',
+                    sp: 'Salary Pension',
+                    spPresent: 'SP Present Value',
+                    apTotal: 'AP Total',
+                    apPresent: 'AP Present Value',
+                    apSelf: 'AP Self',
+                    apDependants: 'AP Dependants',
+                    total: 'Totals'
+                };
 
-            it("Each legend item has the same name as its column group toggle", async () => {
-                // Assert
-                for (const entry of legendEntries()) {
-                    expect(entry.label).toEqual(toggleLabel(entry.group));
+                const entries = columnControlEntries();
+                if (entries.length !== Object.keys(expectedLabels).length) {
+                    throw new Error(`Expected ${Object.keys(expectedLabels).length} column controls, got ${entries.length}`);
+                }
+
+                for (const [group, label] of Object.entries(expectedLabels)) {
+                    const actual = entries.find(entry => entry.group === group)?.label;
+                    if (actual !== label) {
+                        throw new Error(`Column control ${group}: expected ${JSON.stringify(label)}, got ${JSON.stringify(actual)}`);
+                    }
+                }
+
+                if (iFrameDocument.querySelector('.table-legend')) {
+                    throw new Error('The separate table legend is still present');
                 }
             });
 
-            it("Each legend item has breakdown columns under the same group", async () => {
+            it("Each control has breakdown columns under the same group", async () => {
                 // Assert
-                for (const entry of legendEntries()) {
+                for (const entry of columnControlEntries()) {
                     expect(iFrameDocument.querySelectorAll(`#breakdown-table thead th.${entry.group}`).length).toBeGreaterThan(0);
                 }
             });
 
-            it("Hiding a column group also hides its legend item", async () => {
+            it("Hiding a column group updates the checkbox and table columns", async () => {
                 // Act
                 toggleGroup('apSelf', false);
 
                 // Assert
-                expect(legendItemVisible('apSelf')).toBeFalse();
-                expect(legendItemVisible('apTotal')).toBeTrue();
+                expect(columnControlChecked('apSelf')).toBeFalse();
+                expect(breakdownGroupVisible('apSelf')).toBeFalse();
+                expect(breakdownGroupVisible('apTotal')).toBeTrue();
             });
 
-            it("Showing a hidden column group shows its legend item again", async () => {
+            it("Showing a hidden column group restores its table columns", async () => {
                 // Arrange
                 toggleGroup('apSelf', false);
 
@@ -231,8 +243,46 @@ export function registerTests(runner) {
                 toggleGroup('apSelf', true);
 
                 // Assert
-                expect(legendItemVisible('apSelf')).toBeTrue();
+                expect(columnControlChecked('apSelf')).toBeTrue();
+                expect(breakdownGroupVisible('apSelf')).toBeTrue();
             });
+
+            it("Sticky info headers and data cells stay visually on top with flush edges and distinct category borders on scroll", async () => {
+                await seedStateAndReload(SCENARIO_STATE);
+
+                const table = /** @type {HTMLTableElement} */ (iFrameDocument.querySelector('#breakdown-table'));
+                if (!table) throw new Error('Could not find #breakdown-table');
+
+                const wrapper = /** @type {HTMLElement} */ (
+                    iFrameDocument.querySelector('.breakdown-wrapper') || table.parentElement
+                );
+
+                await waitFor(() => iFrameDocument.querySelectorAll('#breakdown-table tbody tr').length > 0);
+                expect(iFrameDocument.defaultView.getComputedStyle(table).borderCollapse).toBe('separate');
+
+                const previousStyles = {
+                    maxWidth: wrapper.style.maxWidth,
+                    overflowX: wrapper.style.overflowX
+                };
+
+                try {
+                    wrapper.style.maxWidth = '500px';
+                    wrapper.style.overflowX = 'auto';
+
+                    await scrollBreakdownTableHorizontally(wrapper, 250);
+
+                    assertStickyBreakdownHeaders();
+                    assertStickyBreakdownCells();
+                    assertDistinctCategoryHeaderBorders();
+                } finally {
+                    wrapper.style.maxWidth = previousStyles.maxWidth;
+                    wrapper.style.overflowX = previousStyles.overflowX;
+                    wrapper.scrollLeft = 0;
+                }
+            });
+
+
+
         });
 
         describe("Import and export", () => {
@@ -407,13 +457,13 @@ function breakdownRowLabels() {
         .map(tr => tr.firstElementChild.textContent.trim());
 }
 
-function legendEntries() {
-    return [...iFrameDocument.querySelectorAll('.table-legend .legend-item')]
-        .map(item => ({ group: item.dataset.columnGroup, label: item.textContent.trim() }));
+function columnControlEntries() {
+    return [...iFrameDocument.querySelectorAll('#breakdown-column-controls .column-toggle')]
+        .map(label => ({ group: label.dataset.columnGroup, label: label.textContent.trim() }));
 }
 
-function toggleLabel(group) {
-    return iFrameDocument.querySelector(`input[data-column-group="${group}"]`).closest('label').textContent.trim();
+function columnControlChecked(group) {
+    return /** @type {HTMLInputElement} */ (iFrameDocument.querySelector(`input[data-column-group="${group}"]`)).checked;
 }
 
 function toggleGroup(group, visible) {
@@ -421,9 +471,122 @@ function toggleGroup(group, visible) {
     if (input.checked !== visible) input.click();
 }
 
-function legendItemVisible(group) {
-    const item = /** @type {HTMLElement} */ (iFrameDocument.querySelector(`.table-legend .legend-item[data-column-group="${group}"]`));
-    return iFrameDocument.defaultView.getComputedStyle(item).display !== 'none';
+async function scrollBreakdownTableHorizontally(wrapper, desiredLeft) {
+    const targetScroll = Math.min(desiredLeft, wrapper.scrollWidth - wrapper.clientWidth);
+    if (targetScroll <= 50) throw new Error(`Not enough horizontal overflow: ${wrapper.scrollWidth}px table, ${wrapper.clientWidth}px viewport`);
+
+    wrapper.scrollTo({ left: targetScroll, behavior: 'instant' });
+    await waitFor(() => Math.abs(wrapper.scrollLeft - targetScroll) < 2);
+    await new Promise(resolve => iFrameDocument.defaultView.requestAnimationFrame(() => {
+        iFrameDocument.defaultView.requestAnimationFrame(resolve);
+    }));
+}
+
+function stickyBreakdownClasses() {
+    return ['sticky-year', 'sticky-age', 'sticky-salary', 'sticky-cpi'];
+}
+
+function assertStickyBreakdownHeaders() {
+    const stickyClasses = stickyBreakdownClasses();
+    const stickyHeaders = stickyClasses.map(className => {
+        const header = /** @type {HTMLElement} */ (
+            iFrameDocument.querySelector(`#breakdown-table thead th.${className}`)
+        );
+        if (!header) throw new Error(`Missing sticky header .${className}`);
+        return header;
+    });
+
+    for (let i = 0; i < stickyHeaders.length; i++) {
+        const header = stickyHeaders[i];
+        const rect = header.getBoundingClientRect();
+        const styles = iFrameDocument.defaultView.getComputedStyle(header);
+
+        if (styles.borderTopWidth !== '3px'
+            || styles.borderTopColor !== 'rgb(148, 163, 184)'
+            || styles.backgroundColor === 'transparent'
+            || styles.backgroundColor === 'rgba(0, 0, 0, 0)') {
+            throw new Error(`Sticky header ${stickyClasses[i]}: border=${styles.borderTop}, background=${styles.backgroundColor}, z=${styles.zIndex}`);
+        }
+
+        if (parseInt(styles.zIndex, 10) < 20) {
+            throw new Error(`Sticky header ${stickyClasses[i]} z-index is ${styles.zIndex}`);
+        }
+
+        if (i > 0) {
+            const previousRect = stickyHeaders[i - 1].getBoundingClientRect();
+            if (Math.abs(rect.left - previousRect.right) >= 0.5) {
+                throw new Error(`Sticky header edges do not flush: ${stickyClasses[i]} starts at ${rect.left}, previous ends at ${previousRect.right}`);
+            }
+        }
+    }
+}
+
+function assertStickyBreakdownCells() {
+    const firstRow = iFrameDocument.querySelector('#breakdown-table tbody tr');
+    if (!firstRow) throw new Error('Missing first breakdown table row');
+
+    const stickyClasses = stickyBreakdownClasses();
+    const stickyCells = stickyClasses.map(className => {
+        const cell = /** @type {HTMLElement} */ (firstRow.querySelector(`td.${className}`));
+        if (!cell) throw new Error(`Missing sticky body cell .${className}`);
+        return cell;
+    });
+
+    for (let i = 0; i < stickyCells.length; i++) {
+        const cell = stickyCells[i];
+        const rect = cell.getBoundingClientRect();
+        const styles = iFrameDocument.defaultView.getComputedStyle(cell);
+        const backgroundMatch = styles.backgroundColor.match(/rgba?\(\d+,\s*\d+,\s*\d+(?:,\s*([\d.]+))?\)/);
+        const alpha = backgroundMatch && backgroundMatch[1] !== undefined
+            ? parseFloat(backgroundMatch[1])
+            : 1;
+
+        if (styles.backgroundColor === 'transparent' || alpha !== 1) {
+            throw new Error(`Sticky cell ${stickyClasses[i]}: background=${styles.backgroundColor}, z=${styles.zIndex}`);
+        }
+
+        if (parseInt(styles.zIndex, 10) < 7) {
+            throw new Error(`Sticky cell ${stickyClasses[i]} z-index is ${styles.zIndex}`);
+        }
+
+        if (i > 0) {
+            const previousRect = stickyCells[i - 1].getBoundingClientRect();
+            if (Math.abs(rect.left - previousRect.right) >= 0.5) {
+                throw new Error(`Sticky cell edges do not flush: ${stickyClasses[i]} starts at ${rect.left}, previous ends at ${previousRect.right}`);
+            }
+        }
+    }
+}
+
+function assertDistinctCategoryHeaderBorders() {
+    const seenCategoryColors = new Set();
+    const categoryGroups = ['sp', 'spPresent', 'apTotal', 'apPresent', 'apSelf', 'apDependants', 'total'];
+
+    for (const group of categoryGroups) {
+        const headers = Array.from(iFrameDocument.querySelectorAll(`#breakdown-table thead th.${group}`));
+
+        for (const header of headers) {
+            if (/** @type {HTMLElement} */ (header).hidden) continue;
+
+            const styles = iFrameDocument.defaultView.getComputedStyle(header);
+            if (styles.borderTopWidth !== '3px'
+                || styles.borderTopColor === 'rgb(148, 163, 184)'
+                || styles.borderTopColor === 'rgba(0, 0, 0, 0)') {
+                throw new Error(`Scrolling ${group} header: border=${styles.borderTop}`);
+            }
+
+            seenCategoryColors.add(styles.borderTopColor);
+        }
+    }
+
+    if (seenCategoryColors.size !== categoryGroups.length) {
+        throw new Error(`Expected ${categoryGroups.length} distinct category border colors, found ${seenCategoryColors.size}`);
+    }
+}
+
+function breakdownGroupVisible(group) {
+    const headers = [...iFrameDocument.querySelectorAll(`#breakdown-table thead th.${group}`)];
+    return headers.some(header => !header.hidden && iFrameDocument.defaultView.getComputedStyle(header).display !== 'none');
 }
 
 function yearLabel(year) {
