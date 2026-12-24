@@ -241,6 +241,7 @@ class HistoricSalaryUI {
         undoButton?.addEventListener('click', () => this.undo());
         redoButton?.addEventListener('click', () => this.redo());
         importFile.addEventListener('change', event => this.handleImportFile(event));
+        document.addEventListener('keydown', event => this.handleHistoryShortcut(event));
         document.addEventListener('keydown', event => this.handleAmountStepKey(event));
         document.addEventListener('mousedown', event => this.handleAmountStepperPress(event, true));
         document.addEventListener('mouseup', event => this.handleAmountStepperPress(event, false));
@@ -564,6 +565,30 @@ class HistoricSalaryUI {
         this.undoStack.push(this.historySnapshot);
         if (this.undoStack.length > HISTORY_LIMIT) this.undoStack.shift();
         this.restoreHistorySnapshot(nextSnapshot, `Redid: ${nextSnapshot.label}`, nextSnapshot.focusTarget);
+    }
+
+    /** @param {KeyboardEvent} event */
+    handleHistoryShortcut(event) {
+        if ((!event.ctrlKey && !event.metaKey) || event.altKey) return;
+
+        const key = event.key.toLowerCase();
+        const isUndo = key === 'z' && !event.shiftKey;
+        const isRedo = (key === 'z' && event.shiftKey)
+            || (key === 'y' && event.ctrlKey && !event.metaKey && !event.shiftKey);
+        if (!isUndo && !isRedo) return;
+
+        const target = event.target;
+        if (target instanceof HTMLInputElement && target.type !== 'checkbox' && target.type !== 'radio') return;
+        if (target instanceof HTMLTextAreaElement || (target instanceof Element && target.closest('[contenteditable="true"]'))) return;
+
+        const hasPendingChange = this.historySnapshot !== null && this.serializeState() !== this.historySnapshot.state;
+        const canUndo = this.undoStack.length > 0 || hasPendingChange;
+        const canRedo = this.redoStack.length > 0 && !hasPendingChange;
+        if ((isUndo && !canUndo) || (isRedo && !canRedo)) return;
+
+        event.preventDefault();
+        if (isUndo) this.undo();
+        else this.redo();
     }
 
     /** @param {HistoryEntry} snapshot @param {string} message @param {string | undefined} focusTarget */

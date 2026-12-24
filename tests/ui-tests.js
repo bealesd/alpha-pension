@@ -99,6 +99,47 @@ export function registerTests(runner) {
                 expect(undoButton.disabled).toBeFalse();
             });
 
+            it("Undo and redo shortcuts work from checkbox and radio focus without hijacking text undo", async () => {
+                await seedStateAndReload(BASE_STATE);
+                const undoButton = iFrameDocument.querySelector('#undo-btn');
+                const redoButton = iFrameDocument.querySelector('#redo-btn');
+                expect(undoButton.title.includes('Ctrl+Z')).toBeTrue();
+                expect(undoButton.title.includes('Cmd+Z')).toBeTrue();
+                expect(redoButton.title.includes('Ctrl+Y')).toBeTrue();
+                expect(redoButton.title.includes('Cmd+Shift+Z')).toBeTrue();
+
+                iFrameDocument.querySelector('#add-salary-row').click();
+                const checkbox = iFrameDocument.querySelector('#breakdown-column-controls input[type="checkbox"]');
+                checkbox.focus();
+                const undoEvent = new iframeWindow.KeyboardEvent('keydown', {
+                    key: 'z', ctrlKey: true, bubbles: true, cancelable: true
+                });
+                checkbox.dispatchEvent(undoEvent);
+                expect(undoEvent.defaultPrevented).toBeTrue();
+                expect(iFrameDocument.querySelectorAll('#salary-table tbody tr').length).toEqual(1);
+
+                const radio = iFrameDocument.createElement('input');
+                radio.type = 'radio';
+                iFrameDocument.body.appendChild(radio);
+                radio.focus();
+                const redoEvent = new iframeWindow.KeyboardEvent('keydown', {
+                    key: 'y', ctrlKey: true, bubbles: true, cancelable: true
+                });
+                radio.dispatchEvent(redoEvent);
+                expect(redoEvent.defaultPrevented).toBeTrue();
+                expect(iFrameDocument.querySelectorAll('#salary-table tbody tr').length).toEqual(2);
+                radio.remove();
+
+                const salaryInput = iFrameDocument.querySelector('#salary-table tbody tr input.salary');
+                salaryInput.focus();
+                const nativeUndoEvent = new iframeWindow.KeyboardEvent('keydown', {
+                    key: 'z', ctrlKey: true, bubbles: true, cancelable: true
+                });
+                salaryInput.dispatchEvent(nativeUndoEvent);
+                expect(nativeUndoEvent.defaultPrevented).toBeFalse();
+                expect(iFrameDocument.querySelectorAll('#salary-table tbody tr').length).toEqual(2);
+            });
+
             it("Undo and redo debounced salary edits", async () => {
                 await seedStateAndReload(BASE_STATE);
                 const salaryInput = /** @type {HTMLInputElement} */ (
