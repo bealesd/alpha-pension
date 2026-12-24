@@ -440,6 +440,42 @@ export function registerTests(runner) {
                 }
             });
 
+            it("Mobile breakdown keeps only year and age sticky and scrolls column controls", async () => {
+                await seedStateAndReload(SCENARIO_STATE);
+                const originalWidth = iframe.style.width;
+                iframe.style.width = '500px';
+
+                try {
+                    await waitFor(() => iFrameDocument.defaultView.matchMedia('(max-width: 520px)').matches);
+                    const styles = selector => iFrameDocument.defaultView.getComputedStyle(iFrameDocument.querySelector(selector));
+
+                    expect(styles('#breakdown-table tbody .sticky-year').position).toEqual('sticky');
+                    expect(styles('#breakdown-table tbody .sticky-age').position).toEqual('sticky');
+                    expect(styles('#breakdown-table tbody .sticky-salary').position).toEqual('static');
+                    expect(styles('#breakdown-table tbody .sticky-cpi').position).toEqual('static');
+                    expect(styles('#breakdown-table tbody .sticky-age').borderRightWidth).toEqual('1px');
+                    expect(styles('#breakdown-table tbody .sticky-cpi').borderRightWidth).toEqual('0px');
+                    expect(styles('#breakdown-table thead th.sticky-salary').position).toEqual('sticky');
+                    expect(styles('#breakdown-table thead th.sticky-salary').left).toEqual('auto');
+
+                    const controls = iFrameDocument.querySelector('#breakdown-column-controls');
+                    expect(iFrameDocument.defaultView.getComputedStyle(controls).flexWrap).toEqual('nowrap');
+                    expect(iFrameDocument.defaultView.getComputedStyle(controls).overflowX).toEqual('auto');
+                    expect(iFrameDocument.defaultView.getComputedStyle(controls.firstElementChild).flexShrink).toEqual('0');
+                    expect(controls.scrollWidth > controls.clientWidth).toBeTrue();
+                    expect(styles('.breakdown-wrapper').maxHeight).toEqual('460px');
+                    expect(styles('body').scrollbarWidth).toEqual('thin');
+                    expect(styles('.table-wrapper').scrollbarWidth).toEqual('thin');
+                    expect(styles('#breakdown-column-controls').scrollbarWidth).toEqual('thin');
+                    const scrollbarWidth = element => iFrameDocument.defaultView.getComputedStyle(element, '::-webkit-scrollbar').width;
+                    expect(scrollbarWidth(iFrameDocument.body)).toEqual('6px');
+                    expect(scrollbarWidth(iFrameDocument.querySelector('.breakdown-wrapper'))).toEqual('6px');
+                    expect(scrollbarWidth(controls)).toEqual('6px');
+                } finally {
+                    iframe.style.width = originalWidth;
+                }
+            });
+
             it("Invalid DOB falls back to the default without changing the calculated age", async () => {
                 // Arrange
                 await seedStateAndReload(SCENARIO_STATE);

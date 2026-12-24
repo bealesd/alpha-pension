@@ -413,4 +413,35 @@ td input {
     .header h1 {
         font-size: 22px;
     }
+
+    .breakdown-table tbody .sticky-salary,
+    .breakdown-table tbody .sticky-cpi {
+        position: static;
+    }
+
+    .breakdown-table thead th.sticky-salary,
+    .breakdown-table thead th.sticky-cpi {
+        left: auto;
+    }
+
+    .breakdown-table .sticky-age {
+        border-right: 1px solid var(--color-border-table);
+    }
+
+    .breakdown-table .sticky-cpi {
+        border-right: 0;
+    }
+
+    .column-controls {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+    }
+
+    .column-toggle {
+        flex: 0 0 auto;
+    }
+
+    .breakdown-wrapper {
+        max-height: clamp(240px, 55vh, 460px);
+    }
 }

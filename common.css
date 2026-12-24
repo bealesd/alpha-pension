@@ -424,6 +424,17 @@ td {
     background: var(--scrollbar-track);
 }
 
+@media (max-width: 520px) {
+    * {
+        scrollbar-width: thin;
+    }
+
+    ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+    }
+}
+
 @media (max-width: 860px) {
     .summary {
         grid-template-columns: 1fr;
