@@ -32,6 +32,11 @@ const DOM_BINDINGS = Object.freeze({
 const LAST_YEAR_OF_CPI = Math.max(...Object.keys(cpiSeptember).map(Number));
 const SAVE_ERROR_TOAST = 'Settings could not be saved. Check the fields or browser storage.';
 const SAVE_ERROR_TOAST_ID = 'settings-save-error';
+const HISTORY_LIMIT = 25;
+const HISTORY_DEBOUNCE_MS = 500;
+const HISTORY_TOAST_ID = 'history';
+
+/** @typedef {{state: string, label: string, focusTarget?: string}} HistoryEntry */
 
 /**
  * @typedef {{currentYear: number, latestYear: number, lastYearOfCpi: number}} DataBindingState
@@ -145,6 +150,22 @@ class HistoricSalaryUI {
     calculator;
     /** @type {BreakdownTable} */
     breakdownTable;
+    /** @type {HistoryEntry[]} */
+    undoStack = [];
+    /** @type {HistoryEntry[]} */
+    redoStack = [];
+    /** @type {HistoryEntry | null} */
+    historySnapshot = null;
+    /** @type {number | undefined} */
+    historyTimer;
+    /** @type {string} */
+    pendingHistoryLabel = 'Change';
+    /** @type {string | undefined} */
+    pendingHistoryFocusTarget;
+    /** @type {HTMLInputElement | null} */
+    historyFlashElement = null;
+    /** @type {number | undefined} */
+    historyFlashTimer;
 
     constructor() {
         this.storageKey = new URLSearchParams(window.location.search).get('storageKey') || DEFAULT_STORAGE_KEY;
@@ -168,6 +189,8 @@ class HistoricSalaryUI {
             latestYear: this.latestYear,
             lastYearOfCpi: LAST_YEAR_OF_CPI
         });
+        this.historySnapshot = { state: this.serializeState(), label: 'Initial state' };
+        this.updateHistoryButtons();
     }
 
     /**
@@ -186,6 +209,8 @@ class HistoricSalaryUI {
         const addAddedRowButton = document.getElementById(DOM_IDS.addAddedRowButton);
         const exportButton = document.getElementById(DOM_IDS.exportButton);
         const importButton = document.getElementById(DOM_IDS.importButton);
+        const undoButton = document.getElementById(DOM_IDS.undoButton);
+        const redoButton = document.getElementById(DOM_IDS.redoButton);
         const importFile = inputById(DOM_IDS.importFile);
         const dobInput = inputById(DOM_IDS.dob);
         const cpiInput = inputById(DOM_IDS.cpi);
@@ -201,12 +226,20 @@ class HistoricSalaryUI {
                     updateFieldError(event.target);
                 }
                 this.update();
+                this.scheduleHistory(this.getHistoryLabel(event.target), false, this.getHistoryFocusTarget(event.target));
+            });
+            tableBody(tableId).addEventListener('change', event => {
+                if (event.target instanceof HTMLSelectElement) updateFieldError(event.target);
+                this.update();
+                this.scheduleHistory(this.getHistoryLabel(event.target), false, this.getHistoryFocusTarget(event.target));
             });
             tableBody(tableId).addEventListener('click', event => this.handleRemoveRow(event));
         }
 
         exportButton?.addEventListener('click', () => this.exportState());
         importButton?.addEventListener('click', () => importFile.click());
+        undoButton?.addEventListener('click', () => this.undo());
+        redoButton?.addEventListener('click', () => this.redo());
         importFile.addEventListener('change', event => this.handleImportFile(event));
         document.addEventListener('keydown', event => this.handleAmountStepKey(event));
         document.addEventListener('mousedown', event => this.handleAmountStepperPress(event, true));
@@ -217,10 +250,12 @@ class HistoricSalaryUI {
         dobInput.addEventListener('input', () => {
             updateFieldError(dobInput);
             this.update();
+            this.scheduleHistory('Date of birth', false, '#dob');
         });
         cpiInput.addEventListener('input', () => {
             updateFieldError(cpiInput);
             this.update();
+            this.scheduleHistory('CPI', false, '#cpi');
         });
         themeToggle?.addEventListener('click', () => this.handleThemeToggle());
     }
@@ -263,6 +298,7 @@ class HistoricSalaryUI {
 
             this.loadState();
             this.update();
+            this.scheduleHistory('Import settings', true);
             showToast('Settings imported successfully!', 'status');
         };
 
@@ -279,6 +315,7 @@ class HistoricSalaryUI {
         event.preventDefault();
         this.addSalaryRow(this.getNextSalaryRowDefaults());
         this.update();
+        this.scheduleHistory('Add salary row', true);
     }
 
     /** @param {Event} event */
@@ -286,6 +323,7 @@ class HistoricSalaryUI {
         event.preventDefault();
         this.addAddedRow(this.getNextAddedRowDefaults());
         this.update();
+        this.scheduleHistory('Add contribution', true);
     }
 
     /** @param {Event} event */
@@ -295,6 +333,7 @@ class HistoricSalaryUI {
 
         target.closest('tr')?.remove();
         this.update();
+        this.scheduleHistory('Delete row', true);
     }
 
     addTableSortingForAp() {
@@ -446,6 +485,144 @@ class HistoricSalaryUI {
         }
     }
 
+    serializeState() {
+        return JSON.stringify(storage.createState(
+            this.readSalaryRows(),
+            this.readAddedRows(),
+            this.getSettings()
+        ));
+    }
+
+    /** @param {string} label @param {boolean} [immediate] @param {string} [focusTarget] */
+    scheduleHistory(label, immediate = false, focusTarget) {
+        if (this.historyTimer !== undefined) {
+            window.clearTimeout(this.historyTimer);
+            this.historyTimer = undefined;
+        }
+        this.pendingHistoryLabel = label;
+        this.pendingHistoryFocusTarget = focusTarget;
+
+        if (immediate) {
+            this.commitHistorySnapshot();
+            return;
+        }
+
+        this.historyTimer = window.setTimeout(() => {
+            this.historyTimer = undefined;
+            this.commitHistorySnapshot();
+        }, HISTORY_DEBOUNCE_MS);
+        this.updateHistoryButtons();
+    }
+
+    commitHistorySnapshot() {
+        if (this.historyTimer !== undefined) {
+            window.clearTimeout(this.historyTimer);
+            this.historyTimer = undefined;
+        }
+
+        const nextSnapshot = this.serializeState();
+        if (this.historySnapshot === null) {
+            this.historySnapshot = { state: nextSnapshot, label: this.pendingHistoryLabel };
+        } else if (nextSnapshot !== this.historySnapshot.state) {
+            this.undoStack.push(this.historySnapshot);
+            if (this.undoStack.length > HISTORY_LIMIT) this.undoStack.shift();
+            this.redoStack = [];
+            this.historySnapshot = {
+                state: nextSnapshot,
+                label: this.pendingHistoryLabel,
+                focusTarget: this.pendingHistoryFocusTarget
+            };
+        }
+        this.updateHistoryButtons();
+    }
+
+    updateHistoryButtons() {
+        const undoButton = document.getElementById(DOM_IDS.undoButton);
+        const redoButton = document.getElementById(DOM_IDS.redoButton);
+        const hasPendingChange = this.historySnapshot !== null && this.serializeState() !== this.historySnapshot.state;
+
+        if (undoButton) undoButton.disabled = this.undoStack.length === 0 && !hasPendingChange;
+        if (redoButton) redoButton.disabled = this.redoStack.length === 0 || hasPendingChange;
+    }
+
+    undo() {
+        this.commitHistorySnapshot();
+        const previousSnapshot = this.undoStack.pop();
+        if (!previousSnapshot || !this.historySnapshot) return;
+
+        const undoneSnapshot = this.historySnapshot;
+        this.redoStack.push(undoneSnapshot);
+        if (this.redoStack.length > HISTORY_LIMIT) this.redoStack.shift();
+        this.restoreHistorySnapshot(previousSnapshot, `Undid: ${undoneSnapshot.label}`, undoneSnapshot.focusTarget);
+    }
+
+    redo() {
+        this.commitHistorySnapshot();
+        const nextSnapshot = this.redoStack.pop();
+        if (!nextSnapshot || !this.historySnapshot) return;
+
+        this.undoStack.push(this.historySnapshot);
+        if (this.undoStack.length > HISTORY_LIMIT) this.undoStack.shift();
+        this.restoreHistorySnapshot(nextSnapshot, `Redid: ${nextSnapshot.label}`, nextSnapshot.focusTarget);
+    }
+
+    /** @param {HistoryEntry} snapshot @param {string} message @param {string | undefined} focusTarget */
+    restoreHistorySnapshot(snapshot, message, focusTarget) {
+        this.applyState(JSON.parse(snapshot.state));
+        this.update();
+        this.historySnapshot = snapshot;
+        this.updateHistoryButtons();
+        showToast({ id: HISTORY_TOAST_ID, message, duration: 3000, type: 'info' });
+        this.flashHistoryInput(focusTarget);
+    }
+
+    /** @param {EventTarget | null} target */
+    getHistoryLabel(target) {
+        if (!(target instanceof Element)) return 'Settings';
+        if (target.id === DOM_IDS.dob) return 'Date of birth';
+        if (target.id === DOM_IDS.cpi) return 'CPI';
+        if (target.classList.contains(DOM_CLASSES.salary)) return 'Salary';
+        if (target.classList.contains(DOM_CLASSES.year)) return 'Year';
+        if (target.classList.contains(DOM_CLASSES.added)) return 'Added pension';
+        if (target.classList.contains(DOM_CLASSES.actuaryVersion)) return 'Actuary version';
+        if (target.classList.contains(DOM_CLASSES.type)) return 'Contribution type';
+        if (target.classList.contains(DOM_CLASSES.period)) return 'Payment period';
+        return 'Settings';
+    }
+
+    /** @param {EventTarget | null} target @returns {string | undefined} */
+    getHistoryFocusTarget(target) {
+        if (!(target instanceof HTMLInputElement)) return undefined;
+        if (target.id) return `#${target.id}`;
+
+        const row = target.closest('tr');
+        const table = target.closest('table');
+        const fieldClass = [...target.classList][0];
+        if (!row || !table?.id || !fieldClass) return undefined;
+
+        const rowIndex = [...table.querySelectorAll('tbody tr')].indexOf(row) + 1;
+        return `#${table.id} tbody tr:nth-child(${rowIndex}) .${fieldClass}`;
+    }
+
+    /** @param {string | undefined} selector */
+    flashHistoryInput(selector) {
+        if (!selector) return;
+        const input = document.querySelector(selector);
+        if (!(input instanceof HTMLInputElement)) return;
+
+        if (this.historyFlashTimer !== undefined) window.clearTimeout(this.historyFlashTimer);
+        this.historyFlashElement?.classList.remove('history-flash');
+        this.historyFlashElement = input;
+        input.classList.remove('history-flash');
+        void input.offsetWidth;
+        input.classList.add('history-flash');
+        this.historyFlashTimer = window.setTimeout(() => {
+            input.classList.remove('history-flash');
+            this.historyFlashElement = null;
+            this.historyFlashTimer = undefined;
+        }, 1000);
+    }
+
     /** @param {KeyboardEvent} event */
     handleAmountStepKey(event) {
         const target = event.target;
@@ -505,6 +682,11 @@ class HistoricSalaryUI {
 
         const { state } = result;
 
+        this.applyState(state);
+    }
+
+    /** @param {import('./types.js').HistoricSalaryState} state */
+    applyState(state) {
         const dobInput = inputById(DOM_IDS.dob);
         dobInput.value = state.settings.dob ?? dobInput.value;
 

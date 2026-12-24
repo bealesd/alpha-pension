@@ -94,6 +94,44 @@
     flex-wrap: wrap;
 }
 
+.history-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 6px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    color: var(--color-text);
+    background: var(--color-bg);
+    cursor: pointer;
+}
+
+.history-button:hover:not(:disabled) {
+    background: var(--color-bg-hover);
+}
+
+.history-button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.history-flash {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+    animation: history-flash 1s ease-out;
+}
+
+@keyframes history-flash {
+    0%, 75% { outline-color: var(--color-primary); }
+    100% { outline-color: transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .history-flash { animation: none; }
+}
+
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,

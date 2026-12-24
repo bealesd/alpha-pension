@@ -129,6 +129,10 @@
     background: var(--color-danger-bg);
 }
 
+[data-theme="dark"] .toast-error {
+    background: #361925;
+}
+
 .field-error {
     display: none;
     min-height: 18px;

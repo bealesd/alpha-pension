@@ -32,6 +32,17 @@
                     </svg>
                 </button>
 
+                <button type="button" class="history-button" id="undo-btn" title="Undo" aria-label="Undo" disabled>
+                    <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20" aria-hidden="true">
+                        <path d="M9 14 4 9l5-5v3h5a6 6 0 0 1 0 12h-2v-3h2a3 3 0 0 0 0-6H9v4z" />
+                    </svg>
+                </button>
+                <button type="button" class="history-button" id="redo-btn" title="Redo" aria-label="Redo" disabled>
+                    <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20" aria-hidden="true">
+                        <path d="m15 14 5-5-5-5v3h-5a6 6 0 0 0 0 12h2v-3h-2a3 3 0 0 1 0-6h5v4z" />
+                    </svg>
+                </button>
+
                 <button type="button" class="theme-toggle" id="theme-toggle" title="Toggle dark mode"
                     aria-label="Toggle dark mode">
                     <svg class="icon-moon" viewBox="0 0 24 24" fill="currentColor" width="24" height="24"
@@ -79,7 +90,7 @@
 
                 <div class="field">
                     <label>CPI %</label>
-                    <input type="number" id="cpi" value="0" min="0" max="50" required>
+                    <input type="number" id="cpi" value="0" min="0" max="50" step="any" required>
                     <span class="help-text">Future yearly inflation.</span>
                 </div>
 

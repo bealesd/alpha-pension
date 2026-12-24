@@ -1,11 +1,21 @@
 const TOAST_CONTAINER_ID = 'toast-container';
+/** @type {WeakMap<HTMLDivElement, number>} */
+const toastTimers = new WeakMap();
 
 /**
- * @param {string} message
- * @param {'status' | 'error'} [type]
+ * @typedef {{message: string, type?: 'status' | 'error' | 'info', id?: string, duration?: number}} ToastOptions
+ */
+
+/**
+ * @param {string | ToastOptions} messageOrOptions
+ * @param {'status' | 'error' | 'info'} [type]
  * @param {string} [id]
  */
-export function showToast(message, type = 'status', id) {
+export function showToast(messageOrOptions, type = 'status', id) {
+    const options = typeof messageOrOptions === 'string'
+        ? { message: messageOrOptions, type, id }
+        : messageOrOptions;
+    const toastType = options.type ?? 'status';
     let container = document.getElementById(TOAST_CONTAINER_ID);
 
     if (!container) {
@@ -17,39 +27,58 @@ export function showToast(message, type = 'status', id) {
         document.body.appendChild(container);
     }
 
-    const existingToast = id && [...container.querySelectorAll('.toast')]
-        .find(toast => toast.getAttribute('data-toast-id') === id);
+    const existingToast = options.id && [...container.querySelectorAll('.toast')]
+        .find(toast => toast.getAttribute('data-toast-id') === options.id);
     if (existingToast) {
-        existingToast.className = `toast toast-${type}`;
-        existingToast.setAttribute('role', type === 'error' ? 'alert' : 'status');
-        existingToast.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite');
+        existingToast.className = `toast toast-${toastType}`;
+        existingToast.setAttribute('role', toastType === 'error' ? 'alert' : 'status');
+        existingToast.setAttribute('aria-live', toastType === 'error' ? 'assertive' : 'polite');
         const existingText = existingToast.querySelector('.toast-message');
-        if (existingText) existingText.textContent = message;
+        if (existingText) existingText.textContent = options.message;
+        scheduleToastRemoval(existingToast, container, options.duration);
         return;
     }
 
     const toast = document.createElement('div');
-    toast.className = `toast toast-${type}`;
-    if (id) toast.setAttribute('data-toast-id', id);
-    toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
-    toast.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite');
+    toast.className = `toast toast-${toastType}`;
+    if (options.id) toast.setAttribute('data-toast-id', options.id);
+    toast.setAttribute('role', toastType === 'error' ? 'alert' : 'status');
+    toast.setAttribute('aria-live', toastType === 'error' ? 'assertive' : 'polite');
 
     const text = document.createElement('span');
     text.className = 'toast-message';
-    text.textContent = message;
+    text.textContent = options.message;
 
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'toast-close';
     close.setAttribute('aria-label', 'Dismiss notification');
     close.textContent = '×';
-    close.addEventListener('click', () => {
-        toast.remove();
-        if (!container.childElementCount) container.remove();
-    });
+    close.addEventListener('click', () => removeToast(toast, container));
 
     toast.append(text, close);
     container.appendChild(toast);
+    scheduleToastRemoval(toast, container, options.duration);
+}
+
+/** @param {HTMLDivElement} toast @param {HTMLElement} container @param {number | undefined} duration */
+function scheduleToastRemoval(toast, container, duration) {
+    const existingTimer = toastTimers.get(toast);
+    if (existingTimer !== undefined) window.clearTimeout(existingTimer);
+    toastTimers.delete(toast);
+
+    if (duration === undefined || duration <= 0) return;
+
+    toastTimers.set(toast, window.setTimeout(() => removeToast(toast, container), duration));
+}
+
+/** @param {HTMLDivElement} toast @param {HTMLElement} container */
+function removeToast(toast, container) {
+    const timer = toastTimers.get(toast);
+    if (timer !== undefined) window.clearTimeout(timer);
+    toastTimers.delete(toast);
+    toast.remove();
+    if (!container.childElementCount) container.remove();
 }
 
 /** @param {string} id */
@@ -58,10 +87,8 @@ export function dismissToast(id) {
     if (!container) return;
 
     container.querySelectorAll('.toast').forEach(toast => {
-        if (toast.getAttribute('data-toast-id') === id) toast.remove();
+        if (toast.getAttribute('data-toast-id') === id) removeToast(/** @type {HTMLDivElement} */ (toast), container);
     });
-
-    if (!container.childElementCount) container.remove();
 }
 
 /**

@@ -26,6 +26,8 @@ export const DOM_IDS = Object.freeze({
     exportButton: 'export-btn',
     importButton: 'import-btn',
     importFile: 'import-file',
+    undoButton: 'undo-btn',
+    redoButton: 'redo-btn',
     dob: 'dob',
     cpi: 'cpi',
 

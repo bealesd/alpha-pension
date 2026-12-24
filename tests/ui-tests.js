@@ -76,6 +76,58 @@ export function registerTests(runner) {
         });
 
         describe("Salary history", () => {
+            it("Undo and redo row additions immediately", async () => {
+                await seedStateAndReload(BASE_STATE);
+                const undoButton = iFrameDocument.querySelector('#undo-btn');
+                const redoButton = iFrameDocument.querySelector('#redo-btn');
+
+                expect(undoButton.disabled).toBeTrue();
+                expect(redoButton.disabled).toBeTrue();
+
+                iFrameDocument.querySelector('#add-salary-row').click();
+                expect(undoButton.disabled).toBeFalse();
+                expect(iFrameDocument.querySelectorAll('#salary-table tbody tr').length).toEqual(2);
+
+                undoButton.click();
+                expect(iFrameDocument.querySelectorAll('#salary-table tbody tr').length).toEqual(1);
+                expect(undoButton.disabled).toBeTrue();
+                expect(redoButton.disabled).toBeFalse();
+
+                redoButton.click();
+                expect(iFrameDocument.querySelectorAll('#salary-table tbody tr').length).toEqual(2);
+                expect(redoButton.disabled).toBeTrue();
+                expect(undoButton.disabled).toBeFalse();
+            });
+
+            it("Undo and redo debounced salary edits", async () => {
+                await seedStateAndReload(BASE_STATE);
+                const salaryInput = /** @type {HTMLInputElement} */ (
+                    iFrameDocument.querySelector('#salary-table tbody tr input.salary')
+                );
+                salaryInput.value = '30000';
+                dispatchInput(salaryInput);
+                await new Promise(resolve => setTimeout(resolve, 550));
+
+                iFrameDocument.querySelector('#undo-btn').click();
+                expect(iFrameDocument.querySelector('#salary-table tbody tr input.salary').value).toEqual('24407');
+                const historyToast = iFrameDocument.querySelector('[data-toast-id="history"]');
+                expect(historyToast.querySelector('.toast-message').textContent).toEqual('Undid: Salary');
+                expect(iFrameDocument.querySelector('#salary-table tbody tr input.salary').classList.contains('history-flash')).toBeTrue();
+                expect(iFrameDocument.querySelectorAll('[data-toast-id="history"]').length).toEqual(1);
+
+                await new Promise(resolve => setTimeout(resolve, 1050));
+                expect(iFrameDocument.querySelector('#salary-table tbody tr input.salary').classList.contains('history-flash')).toBeFalse();
+
+                iFrameDocument.querySelector('#redo-btn').click();
+                const restoredInput = iFrameDocument.querySelector('#salary-table tbody tr input.salary');
+                expect(restoredInput.value).toEqual('30000');
+                expect(iFrameDocument.querySelector('[data-toast-id="history"] .toast-message').textContent).toEqual('Redid: Salary');
+                expect(restoredInput.classList.contains('history-flash')).toBeTrue();
+
+                await new Promise(resolve => setTimeout(resolve, 3050));
+                expect(iFrameDocument.querySelector('[data-toast-id="history"]') === null).toBeTrue();
+            });
+
             it("Check a single 2015 salary returns expected pension for that year", async () => {
                 // Act
                 addSalaryRow(2015, 24407);
@@ -104,6 +156,26 @@ export function registerTests(runner) {
                 expect(breakdownCell(2023, 'sp', 'Close SP')).toEqual('£2,017');
                 expect(overviewValue('total-salary')).toEqual('£81,538');
                 expect(overviewValue('total-salary-pension')).toEqual('£2,356');
+            });
+
+            it("Editing a salary is preserved when salary rows are reordered", async () => {
+                await seedStateAndReload({
+                    ...BASE_STATE,
+                    salaryRows: [
+                        { year: 2020, salary: 30000 },
+                        { year: 2023, salary: 50000 }
+                    ]
+                });
+                const editedSalary = iFrameDocument.querySelector('#salary-table tbody tr:first-child input.salary');
+                editedSalary.value = '32000';
+                dispatchInput(editedSalary);
+
+                iFrameDocument.querySelector('#salary-table thead th:first-child').click();
+
+                const rows = [...iFrameDocument.querySelectorAll('#salary-table tbody tr')];
+                expect(rows.map(row => row.querySelector('input.year').value)).toEqual(['2023', '2020']);
+                expect(rows.map(row => row.querySelector('input.salary').value)).toEqual(['50000', '32000']);
+                expect(overviewValue('total-salary')).toEqual('£82,000');
             });
 
             it("Removing a salary row recalculates totals and the breakdown", async () => {
@@ -164,6 +236,26 @@ export function registerTests(runner) {
                 expect(breakdownCell(2023, 'apDependants', 'Contribution')).toEqual('£0');
             });
 
+            it("Editing a contribution is preserved when added-pension rows are reordered", async () => {
+                await seedStateAndReload({
+                    ...BASE_STATE,
+                    addedRows: [
+                        { year: 2020, actuaryVersion: '2019-07', type: 'self', period: 'year', added: 1000 },
+                        { year: 2023, actuaryVersion: '2025-02', type: 'dependants', period: 'month', added: 2000 }
+                    ]
+                });
+                const editedContribution = iFrameDocument.querySelector('#added-table tbody tr:first-child input.added');
+                editedContribution.value = '1200';
+                dispatchInput(editedContribution);
+
+                iFrameDocument.querySelector('#added-table thead th:first-child').click();
+
+                const rows = [...iFrameDocument.querySelectorAll('#added-table tbody tr')];
+                expect(rows.map(row => row.querySelector('input.year').value)).toEqual(['2023', '2020']);
+                expect(rows.map(row => row.querySelector('input.added').value)).toEqual(['2000', '1200']);
+                expect(overviewValue('total-added')).toEqual('£25,200');
+            });
+
             it("Check self and dependants contributions in the same year are split and totalled", async () => {
                 // Act
                 addAddedRow({ year: 2023, actuaryVersion: '2019-07', type: 'self', period: 'year', added: 1000 });
@@ -188,6 +280,46 @@ export function registerTests(runner) {
         });
 
         describe("Overview and year-by-year breakdown", () => {
+            it("Search and sort work together in the breakdown table", async () => {
+                await seedStateAndReload({
+                    ...SCENARIO_STATE,
+                    salaryRows: [
+                        { year: 2015, salary: 24407 },
+                        { year: 2020, salary: 24407 },
+                        { year: 2023, salary: 57131 }
+                    ]
+                });
+                const searchInput = /** @type {HTMLInputElement} */ (
+                    iFrameDocument.querySelector('#ts-search-wrapper-breakdown-table .ts-search-input')
+                );
+
+                searchInput.value = '£24,407';
+                searchInput.dispatchEvent(new iframeWindow.Event('input', { bubbles: true }));
+
+                const allRows = [...iFrameDocument.querySelectorAll('#breakdown-table tbody tr')];
+                const matchingRows = allRows.filter(row => row.style.display !== 'none');
+                expect(matchingRows.length).toEqual(2);
+                expect(matchingRows.every(row => row.children[2].textContent.trim() === '£24,407')).toBeTrue();
+
+                const ageHeader = iFrameDocument.querySelector('#breakdown-table thead th:nth-child(2)');
+                ageHeader.click();
+                ageHeader.click();
+
+                const filteredAges = [...iFrameDocument.querySelectorAll('#breakdown-table tbody tr')]
+                    .filter(row => row.style.display !== 'none')
+                    .map(row => Number(row.children[1].textContent.trim()));
+                expect(filteredAges.length).toEqual(2);
+                expect(filteredAges.every((age, index) => index === 0 || filteredAges[index - 1] >= age)).toBeTrue();
+                expect([...iFrameDocument.querySelectorAll('#breakdown-table tbody tr')]
+                    .filter(row => row.style.display !== 'none')
+                    .map(row => row.firstElementChild.textContent.trim())).toEqual(['20/21', '15/16']);
+                expect(allRows.filter(row => row.style.display === 'none').length).toEqual(1);
+
+                searchInput.value = '';
+                searchInput.dispatchEvent(new iframeWindow.Event('input', { bubbles: true }));
+                expect(allRows.every(row => row.style.display !== 'none')).toBeTrue();
+            });
+
             it("Overview and 2023 breakdown match the saved salary and added pension rows", async () => {
                 // Arrange
                 await seedStateAndReload(SCENARIO_STATE);
@@ -216,36 +348,54 @@ export function registerTests(runner) {
             });
 
             it("Theme toggle updates the table and sticky header styling", async () => {
-                // Arrange
                 await seedStateAndReload(SCENARIO_STATE);
                 iFrameDocument.documentElement.setAttribute('data-theme', 'light');
-                await new Promise(resolve => iFrameDocument.defaultView.requestAnimationFrame(() => {
+                const waitForThemeStyles = () => new Promise(resolve => iFrameDocument.defaultView.requestAnimationFrame(() => {
                     iFrameDocument.defaultView.requestAnimationFrame(resolve);
                 }));
+                const assertThemeAndStickyStyles = theme => {
+                    expect(iFrameDocument.documentElement.getAttribute('data-theme')).toEqual(theme);
+                    const stickyHeader = iFrameDocument.querySelector('#breakdown-table thead th.sticky-year');
+                    if (!stickyHeader) throw new Error('Could not find sticky breakdown header');
 
-                const initialTheme = iFrameDocument.documentElement.getAttribute('data-theme');
-                const stickyHeader = iFrameDocument.querySelector('#breakdown-table thead th.sticky-year');
-                if (!stickyHeader) throw new Error('Could not find sticky breakdown header');
+                    const expectedBackground = theme === 'dark' ? 'rgb(30, 36, 48)' : 'rgb(248, 250, 252)';
+                    expect(iFrameDocument.defaultView.getComputedStyle(stickyHeader).backgroundColor).toEqual(expectedBackground);
+                    assertStickyBreakdownHeaders();
+                    assertStickyBreakdownCells();
+                };
 
-                const initialStickyBackground = iFrameDocument.defaultView.getComputedStyle(stickyHeader).backgroundColor;
+                await waitForThemeStyles();
+                assertThemeAndStickyStyles('light');
 
-                // Act
                 iFrameDocument.querySelector('#theme-toggle')?.click();
+                await waitForThemeStyles();
+                assertThemeAndStickyStyles('dark');
 
-                // Assert
-                const changedTheme = iFrameDocument.documentElement.getAttribute('data-theme');
-                if (changedTheme === initialTheme) {
-                    throw new Error(`Theme did not toggle: before=${initialTheme}, changed=${changedTheme}`);
-                }
+                iFrameDocument.querySelector('#theme-toggle')?.click();
+                await waitForThemeStyles();
+                assertThemeAndStickyStyles('light');
+            });
 
-                await new Promise(resolve => iFrameDocument.defaultView.requestAnimationFrame(() => {
-                    iFrameDocument.defaultView.requestAnimationFrame(resolve);
-                }));
+            it("Theme persistence after reload", async () => {
+                const previousTheme = localStorage.getItem('pensionCalculatorTheme');
 
-                const changedStickyBackground = iFrameDocument.defaultView.getComputedStyle(stickyHeader).backgroundColor;
+                try {
+                    await seedStateAndReload(SCENARIO_STATE);
+                    iFrameDocument.querySelector('#theme-toggle').click();
+                    const selectedTheme = iFrameDocument.documentElement.getAttribute('data-theme');
 
-                if (changedStickyBackground === initialStickyBackground) {
-                    throw new Error(`Sticky header background did not change with theme: initial=${initialTheme}/${initialStickyBackground}, changed=${changedTheme}/${changedStickyBackground}`);
+                    const reloaded = waitForIframeLoad(iframe);
+                    iframe.contentWindow.location.reload();
+                    await reloaded;
+                    refreshFrameReferences();
+
+                    expect(iFrameDocument.documentElement.getAttribute('data-theme')).toEqual(selectedTheme);
+                } finally {
+                    if (previousTheme === null) {
+                        localStorage.removeItem('pensionCalculatorTheme');
+                    } else {
+                        localStorage.setItem('pensionCalculatorTheme', previousTheme);
+                    }
                 }
             });
 
@@ -271,9 +421,32 @@ export function registerTests(runner) {
                 await waitFor(() => toastMessages().length > 0);
                 expect(toastMessages().some(message => message.includes('Settings could not be saved'))).toBeTrue();
 
-                // Correct the invalid value and verify its alert is dismissed.
-                changeCpi('2');
+                // Correct the invalid value with a decimal and verify it is accepted.
+                changeCpi('2.5');
+                expect(iFrameDocument.querySelector('#cpi').checkValidity()).toBeTrue();
+                expect(iFrameDocument.querySelector('#cpi').validity.stepMismatch).toBeFalse();
                 expect(toastMessages().some(message => message.includes('Settings could not be saved'))).toBeFalse();
+            });
+
+            it("Browser storage unavailable shows a save error without blocking edits", async () => {
+                await seedStateAndReload(BASE_STATE);
+                const originalSetItem = iframeWindow.Storage.prototype.setItem;
+                iframeWindow.Storage.prototype.setItem = function (key, value) {
+                    if (key === iframe.dataset.storageKey) {
+                        throw new iframeWindow.DOMException('Storage quota exceeded', 'QuotaExceededError');
+                    }
+                    return originalSetItem.call(this, key, value);
+                };
+
+                try {
+                    changeCpi('2.5');
+                    await waitFor(() => toastMessages().some(message => message.includes('Settings could not be saved')));
+
+                    expect(iFrameDocument.querySelector('#cpi').value).toEqual('2.5');
+                    expect(toastMessages().filter(message => message.includes('Settings could not be saved')).length).toEqual(1);
+                } finally {
+                    iframeWindow.Storage.prototype.setItem = originalSetItem;
+                }
             });
 
             it("Negative salary and added-pension row values are rejected", async () => {
@@ -430,6 +603,20 @@ export function registerTests(runner) {
 
                 // Assert deselected
                 expect(row.classList.contains('table-row-selected')).toBeFalse();
+            });
+
+            it("Multiple breakdown rows can be selected independently", async () => {
+                await seedStateAndReload(SCENARIO_STATE);
+                const rows = [...iFrameDocument.querySelectorAll('#breakdown-table tbody tr')];
+
+                rows[0].click();
+                rows[1].click();
+                expect(rows[0].classList.contains('table-row-selected')).toBeTrue();
+                expect(rows[1].classList.contains('table-row-selected')).toBeTrue();
+
+                rows[0].click();
+                expect(rows[0].classList.contains('table-row-selected')).toBeFalse();
+                expect(rows[1].classList.contains('table-row-selected')).toBeTrue();
             });
 
             it("Paid from salary sums the employee contribution cost for each salary year", async () => {
