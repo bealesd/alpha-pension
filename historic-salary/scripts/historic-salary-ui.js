@@ -415,7 +415,10 @@ class HistoricSalaryUI {
         renderSummaryCards(result.totals);
         this.breakdownTable.render(result.rows);
 
-        storage.saveState(this.storageKey, storage.createState(salaryRows, addedRows, settings));
+        const saveResult = storage.saveState(this.storageKey, storage.createState(salaryRows, addedRows, settings));
+        if (!saveResult.ok) {
+            alert(saveResult.message);
+        }
     }
 
     /**

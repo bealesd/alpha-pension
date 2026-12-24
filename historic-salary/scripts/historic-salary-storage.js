@@ -33,19 +33,26 @@ export function createState(salaryRows, addedRows, settings) {
  * Saves the state under `storageKey`. Invalid states are not saved.
  * @param {string} storageKey
  * @param {HistoricSalaryState} state
+ * @returns {ActionResult}
  */
 export function saveState(storageKey, state) {
     const validation = validateHistoricSalaryState(state);
 
     if (!validation.valid) {
-        console.error('Refusing to save invalid historic salary state', validation.errors);
-        return;
+        return {
+            ok: false,
+            message: `The settings could not be saved because they are invalid.\n\n${formatValidationErrors(validation.errors)}`
+        };
     }
 
     try {
         localStorage.setItem(storageKey, JSON.stringify(state));
+        return { ok: true };
     } catch (error) {
-        console.error('Failed to save historic salary state', error);
+        return {
+            ok: false,
+            message: 'The settings could not be saved because browser storage is unavailable.'
+        };
     }
 }
 
@@ -63,7 +70,6 @@ export function loadState(storageKey) {
         const validation = validateHistoricSalaryState(parsed);
 
         if (!validation.valid) {
-            console.warn('Invalid saved historic salary state', validation.errors);
             return {
                 ok: false,
                 message: `Your saved settings appear to be invalid and could not be loaded.\n\n${formatValidationErrors(validation.errors)}`
@@ -72,7 +78,6 @@ export function loadState(storageKey) {
 
         return { ok: true, state: /** @type {HistoricSalaryState} */ (parsed) };
     } catch (error) {
-        console.warn('Failed to load historic salary state', error);
         return { ok: false, message: 'Your saved settings could not be loaded because they are not valid JSON.' };
     }
 }
@@ -98,7 +103,6 @@ export function importState(storageKey, text) {
         localStorage.setItem(storageKey, JSON.stringify(parsedState));
         return { ok: true };
     } catch (err) {
-        console.error(err);
         return { ok: false, message: 'Invalid file format. Please upload a valid JSON backup.' };
     }
 }
@@ -130,7 +134,6 @@ export function exportState(storageKey) {
         downloadJson(`pension-settings-${fileDate}.json`, JSON.stringify(state, null, 2));
         return { ok: true };
     } catch (error) {
-        console.error('Failed to export state', error);
         return { ok: false, message: 'There was an error generating the export file.' };
     }
 }

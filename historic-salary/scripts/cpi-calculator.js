@@ -23,6 +23,7 @@ export class CpiCalculator {
      * @param {number} [options.fallbackCpiRate=1] Yearly inflation, in percent.
      */
     addFutureYearsToCpiData({ endYear, fallbackCpiRate = 1 }) {
+        this.cpiLocal = {}; 
         let lastYearInCpiTable = Math.max(...Object.keys(cpiSeptember));
 
         while (lastYearInCpiTable <= endYear) {

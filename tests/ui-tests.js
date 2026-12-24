@@ -105,6 +105,22 @@ export function registerTests(runner) {
                 expect(overviewValue('total-salary')).toEqual('£81,538');
                 expect(overviewValue('total-salary-pension')).toEqual('£2,356');
             });
+
+            it("Removing a salary row recalculates totals and the breakdown", async () => {
+                // Arrange
+                addSalaryRow(2015, 24407);
+                addSalaryRow(2023, 57131);
+
+                // Act
+                removeSalaryRow(2023);
+
+                // Assert
+                expect(breakdownRowCount()).toEqual(1);
+                expect(breakdownRowLabels()).toEqual(['15/16']);
+                expect(breakdownCell(2015, 'info', 'Salary')).toEqual('£24,407');
+                expect(overviewValue('total-salary')).toEqual('£24,407');
+                expect(overviewValue('total-salary-pension')).toEqual('£813');
+            });
         });
 
         describe("Added pension contributions", () => {
@@ -130,6 +146,23 @@ export function registerTests(runner) {
                     }
                 }
             }
+
+            it("Removing an added-pension row recalculates totals and the breakdown", async () => {
+                // Arrange
+                addAddedRow({ year: 2023, actuaryVersion: '2019-07', type: 'self', period: 'year', added: 1000 });
+                addAddedRow({ year: 2023, actuaryVersion: '2025-02', type: 'dependants', period: 'year', added: 1000 });
+
+                // Act
+                removeAddedRow({ year: 2023, type: 'dependants', period: 'year' });
+
+                // Assert
+                expect(overviewValue('total-added')).toEqual('£1,000');
+                expect(overviewValue('total-added-pension')).toEqual('£119');
+                expect(overviewValue('total-combined')).toEqual('£119');
+                expect(breakdownCell(2023, 'apTotal', 'Contribution')).toEqual('£1,000');
+                expect(breakdownCell(2023, 'apSelf', 'Contribution')).toEqual('£1,000');
+                expect(breakdownCell(2023, 'apDependants', 'Contribution')).toEqual('£0');
+            });
 
             it("Check self and dependants contributions in the same year are split and totalled", async () => {
                 // Act
@@ -167,6 +200,195 @@ export function registerTests(runner) {
                 expect(overviewValue('total-combined')).toEqual('£2,632');
                 expect(breakdownCell(2023, 'apTotal', 'Close AP')).toEqual('£253');
                 expect(breakdownCell(2023, 'total', 'Total Pension')).toEqual('£2,632');
+            });
+
+            it("The overview cards show all predictable scenario totals", async () => {
+                // Arrange
+                await seedStateAndReload(SCENARIO_STATE);
+
+                // Assert
+                expect(overviewValue('total-salary')).toEqual('£81,538');
+                expect(overviewValue('total-salary-contributions')).toEqual('£5,529');
+                expect(overviewValue('total-added')).toEqual('£2,628');
+                expect(overviewValue('total-combined')).toEqual('£2,632');
+                expect(overviewValue('total-salary-pension')).toEqual('£2,356');
+                expect(overviewValue('total-added-pension')).toEqual('£276');
+            });
+
+            it("Theme toggle updates the table and sticky header styling", async () => {
+                // Arrange
+                await seedStateAndReload(SCENARIO_STATE);
+                iFrameDocument.documentElement.setAttribute('data-theme', 'light');
+                await new Promise(resolve => iFrameDocument.defaultView.requestAnimationFrame(() => {
+                    iFrameDocument.defaultView.requestAnimationFrame(resolve);
+                }));
+
+                const initialTheme = iFrameDocument.documentElement.getAttribute('data-theme');
+                const stickyHeader = iFrameDocument.querySelector('#breakdown-table thead th.sticky-year');
+                if (!stickyHeader) throw new Error('Could not find sticky breakdown header');
+
+                const initialStickyBackground = iFrameDocument.defaultView.getComputedStyle(stickyHeader).backgroundColor;
+
+                // Act
+                iFrameDocument.querySelector('#theme-toggle')?.click();
+
+                // Assert
+                const changedTheme = iFrameDocument.documentElement.getAttribute('data-theme');
+                if (changedTheme === initialTheme) {
+                    throw new Error(`Theme did not toggle: before=${initialTheme}, changed=${changedTheme}`);
+                }
+
+                await new Promise(resolve => iFrameDocument.defaultView.requestAnimationFrame(() => {
+                    iFrameDocument.defaultView.requestAnimationFrame(resolve);
+                }));
+
+                const changedStickyBackground = iFrameDocument.defaultView.getComputedStyle(stickyHeader).backgroundColor;
+
+                if (changedStickyBackground === initialStickyBackground) {
+                    throw new Error(`Sticky header background did not change with theme: initial=${initialTheme}/${initialStickyBackground}, changed=${changedTheme}/${changedStickyBackground}`);
+                }
+            });
+
+            it("Invalid DOB falls back to the default without changing the calculated age", async () => {
+                // Arrange
+                await seedStateAndReload(SCENARIO_STATE);
+
+                // Act
+                changeDob('');
+
+                // Assert
+                expect(iFrameDocument.querySelector('#dob').value).toEqual('');
+                expect(breakdownCell(2023, 'info', 'Age')).toEqual('43');
+            });
+
+            it("Negative CPI is rejected and reported", async () => {
+                // Arrange
+                await seedStateAndReload(BASE_STATE);
+                const alerts = captureAlerts();
+
+                // Act
+                changeCpi('-1');
+
+                // Assert
+                expect(alerts.length).toEqual(1);
+                expect(alerts[0].includes('settings.cpi must be a non negative number')).toBeTrue();
+            });
+
+            it("Negative salary and added-pension row values are rejected", async () => {
+                // Arrange
+                await seedStateAndReload(BASE_STATE);
+                const salaryAlerts = captureAlerts();
+
+                // Act
+                addSalaryRow(2027, -1);
+
+                // Assert
+                if (salaryAlerts.length !== 1 || !salaryAlerts[0].includes('salaryRows[1].salary must be a non-negative number')) {
+                    throw new Error(`Negative salary alerts: ${JSON.stringify(salaryAlerts)}`);
+                }
+
+                // Arrange
+                const addedAlerts = captureAlerts();
+
+                // Act
+                addAddedRow({ year: 2027, actuaryVersion: '2019-07', type: 'self', period: 'year', added: -1 });
+
+                // Assert
+                const addedValidationAlert = addedAlerts.find(alert =>
+                    alert.includes('addedRows[0].added must be a non-negative number')
+                );
+                if (!addedValidationAlert) {
+                    throw new Error(`Negative added-pension alerts: ${JSON.stringify(addedAlerts)}`);
+                }
+            });
+
+            it("Changing CPI updates future CPI and present-value breakdowns", async () => {
+                // Arrange
+                await seedStateAndReload(BASE_STATE);
+                addSalaryRow(2027, 65000);
+
+                // Assert baseline
+                const baselineCpi = breakdownCell(2027, 'info', 'CPI');
+                const baselineCloseSp = breakdownCell(2027, 'sp', 'Close SP');
+                const baselineSpPresent = breakdownCell(2027, 'spPresent', 'SP');
+                const baselineTotalPresent = breakdownCell(2027, 'total', 'Total Pension');
+
+                // Act
+                changeCpi('2.5');
+
+                // Assert recalculation
+                const changedCpi = breakdownCell(2027, 'info', 'CPI');
+                const changedCloseSp = breakdownCell(2027, 'sp', 'Close SP');
+                const changedSpPresent = breakdownCell(2027, 'spPresent', 'SP');
+                const changedTotalPresent = breakdownCell(2027, 'total', 'Total Pension');
+
+                if (baselineCpi !== '0.0' || baselineCloseSp !== '£2,074' || baselineSpPresent !== '£1,508' || baselineTotalPresent !== '£2,321'
+                    || changedCpi !== '2.5' || changedCloseSp !== '£2,125' || changedSpPresent !== '£1,508' || changedTotalPresent !== '£2,321') {
+                    throw new Error(`CPI values: baseline CPI=${baselineCpi}, close SP=${baselineCloseSp}, SP present=${baselineSpPresent}, total present=${baselineTotalPresent}; changed CPI=${changedCpi}, close SP=${changedCloseSp}, SP present=${changedSpPresent}, total present=${changedTotalPresent}`);
+                }
+            });
+
+            it("Changing DOB changes the calculated age and pension values", async () => {
+                // Arrange
+                await seedStateAndReload(SCENARIO_STATE);
+
+                // Assert baseline
+                const baselineAge = breakdownCell(2023, 'info', 'Age');
+                const baselineCloseAp = breakdownCell(2023, 'apTotal', 'Close AP');
+                const baselineCombined = overviewValue('total-combined');
+
+                // Act
+                changeDob('1975-01-01');
+
+                // Assert recalculation
+                const changedAge = breakdownCell(2023, 'info', 'Age');
+                const changedCloseAp = breakdownCell(2023, 'apTotal', 'Close AP');
+                const changedCombined = overviewValue('total-combined');
+
+                if (baselineAge !== '43' || baselineCloseAp !== '£253' || baselineCombined !== '£2,632'
+                    || changedAge !== '48' || changedCloseAp !== '£231' || changedCombined !== '£2,609') {
+                    throw new Error(`DOB values: baseline age=${baselineAge}, close AP=${baselineCloseAp}, combined=${baselineCombined}; changed age=${changedAge}, close AP=${changedCloseAp}, combined=${changedCombined}`);
+                }
+            });
+
+            it("Row highlighting works across sticky and non-sticky cells", async () => {
+                // Arrange
+                await seedStateAndReload(SCENARIO_STATE);
+                const row = iFrameDocument.querySelector('#breakdown-table tbody tr');
+                if (!row) throw new Error('Could not find a breakdown table row');
+
+                // Act
+                row.click();
+
+                // Assert selected
+                expect(row.classList.contains('table-row-selected')).toBeTrue();
+
+                const cells = Array.from(row.querySelectorAll('td'));
+                for (const cell of cells) {
+                    const styles = iFrameDocument.defaultView.getComputedStyle(cell);
+                    if (!styles.backgroundImage.includes('rgba(99, 102, 241, 0.14)')) {
+                        throw new Error(`Selected row cell missing indigo tint: ${styles.backgroundImage}`);
+                    }
+                    if (!styles.boxShadow.includes('0px 1px 0px 0px inset')
+                        || !styles.boxShadow.includes('0px -1px 0px 0px inset')) {
+                        throw new Error(`Selected row cell missing inset horizontal borders: ${styles.boxShadow}`);
+                    }
+                }
+
+                const firstCellStyles = iFrameDocument.defaultView.getComputedStyle(cells[0]);
+                const lastCellStyles = iFrameDocument.defaultView.getComputedStyle(cells[cells.length - 1]);
+                if (!firstCellStyles.boxShadow.includes('1px 0px 0px 0px inset')) {
+                    throw new Error(`First selected cell missing left inset cap: ${firstCellStyles.boxShadow}`);
+                }
+                if (!lastCellStyles.boxShadow.includes('-1px 0px 0px 0px inset')) {
+                    throw new Error(`Last selected cell missing right inset cap: ${lastCellStyles.boxShadow}`);
+                }
+
+                // Act
+                row.click();
+
+                // Assert deselected
+                expect(row.classList.contains('table-row-selected')).toBeFalse();
             });
 
             it("Paid from salary sums the employee contribution cost for each salary year", async () => {
@@ -430,6 +652,26 @@ function addSalaryRow(year, salary) {
     dispatchInput(salaryInput);
 }
 
+function removeSalaryRow(year) {
+    const rows = [...iFrameDocument.querySelectorAll('#salary-table tbody tr')];
+    const row = rows.find(item => item.querySelector('input.year')?.value === String(year));
+    if (!row) throw new Error(`No salary row found for ${year}`);
+
+    row.querySelector('button.remove-row')?.click();
+}
+
+function removeAddedRow({ year, type, period }) {
+    const rows = [...iFrameDocument.querySelectorAll('#added-table tbody tr')];
+    const row = rows.find(item =>
+        item.querySelector('input.year')?.value === String(year)
+        && item.querySelector('select.type')?.value === type
+        && item.querySelector('select.period')?.value === period
+    );
+    if (!row) throw new Error(`No added-pension row found for ${year}, ${type}, ${period}`);
+
+    row.querySelector('button.remove-row')?.click();
+}
+
 function addAddedRow({ year, actuaryVersion, type, period, added }) {
     iFrameDocument.querySelector('#add-added-row').click();
 
@@ -442,6 +684,18 @@ function addAddedRow({ year, actuaryVersion, type, period, added }) {
     const amountInput = row.querySelector('input.added');
     amountInput.value = added;
     dispatchInput(amountInput);
+}
+
+function changeCpi(cpi) {
+    const input = /** @type {HTMLInputElement} */ (iFrameDocument.querySelector('#cpi'));
+    input.value = cpi;
+    dispatchInput(input);
+}
+
+function changeDob(dob) {
+    const input = /** @type {HTMLInputElement} */ (iFrameDocument.querySelector('#dob'));
+    input.value = dob;
+    dispatchInput(input);
 }
 
 function overviewValue(id) {
