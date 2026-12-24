@@ -20,6 +20,7 @@ import { BreakdownTable } from './breakdown-table.js';
 import { DOM_CLASSES, DOM_IDS, cellInput, cloneRowTemplate, formatCurrency, inputById, setText, tableBody } from './dom.js';
 import { HistoricSalaryCalculator, isAddedPensionPeriod, isAddedPensionType } from './historic-salary-calculator.js';
 import * as storage from './historic-salary-storage.js';
+import { dismissToast, showToast, updateFieldError } from '../../scripts/toast.js';
 
 /** Values filled in from the calculator state by `data-bind` attributes in the HTML. */
 const DOM_BINDINGS = Object.freeze({
@@ -29,6 +30,8 @@ const DOM_BINDINGS = Object.freeze({
 });
 
 const LAST_YEAR_OF_CPI = Math.max(...Object.keys(cpiSeptember).map(Number));
+const SAVE_ERROR_TOAST = 'Settings could not be saved. Check the fields or browser storage.';
+const SAVE_ERROR_TOAST_ID = 'settings-save-error';
 
 /**
  * @typedef {{currentYear: number, latestYear: number, lastYearOfCpi: number}} DataBindingState
@@ -192,15 +195,33 @@ class HistoricSalaryUI {
         addAddedRowButton?.addEventListener('click', event => this.handleAddAddedRow(event));
 
         for (const tableId of [DOM_IDS.salaryTable, DOM_IDS.addedTable]) {
-            tableBody(tableId).addEventListener('input', () => this.update());
+            tableBody(tableId).addEventListener('input', event => {
+                if (event.target instanceof HTMLInputElement) {
+                    if (event.target.hasAttribute('data-step')) event.target.step = '1';
+                    updateFieldError(event.target);
+                }
+                this.update();
+            });
             tableBody(tableId).addEventListener('click', event => this.handleRemoveRow(event));
         }
 
         exportButton?.addEventListener('click', () => this.exportState());
         importButton?.addEventListener('click', () => importFile.click());
         importFile.addEventListener('change', event => this.handleImportFile(event));
-        dobInput.addEventListener('input', () => this.update());
-        cpiInput.addEventListener('input', () => this.update());
+        document.addEventListener('keydown', event => this.handleAmountStepKey(event));
+        document.addEventListener('mousedown', event => this.handleAmountStepperPress(event, true));
+        document.addEventListener('mouseup', event => this.handleAmountStepperPress(event, false));
+        window.addEventListener('blur', () => this.resetAmountInputSteps());
+        document.addEventListener('wheel', event => this.handleAmountWheel(event), { passive: false });
+
+        dobInput.addEventListener('input', () => {
+            updateFieldError(dobInput);
+            this.update();
+        });
+        cpiInput.addEventListener('input', () => {
+            updateFieldError(cpiInput);
+            this.update();
+        });
         themeToggle?.addEventListener('click', () => this.handleThemeToggle());
     }
 
@@ -235,17 +256,18 @@ class HistoricSalaryUI {
             const result = storage.importState(this.storageKey, String(reader.result));
 
             if (!result.ok) {
-                alert(result.message);
+                console.warn(result.message);
+                showToast('The imported file could not be used.', 'error');
                 return;
             }
 
             this.loadState();
             this.update();
-            alert('Settings imported successfully!');
+            showToast('Settings imported successfully!', 'status');
         };
 
         reader.onerror = () => {
-            alert('There was an error reading the selected file.');
+            showToast('There was an error reading the selected file.', 'error');
         };
 
         reader.readAsText(file);
@@ -417,8 +439,55 @@ class HistoricSalaryUI {
 
         const saveResult = storage.saveState(this.storageKey, storage.createState(salaryRows, addedRows, settings));
         if (!saveResult.ok) {
-            alert(saveResult.message);
+            console.warn(saveResult.message);
+            showToast(SAVE_ERROR_TOAST, 'error', SAVE_ERROR_TOAST_ID);
+        } else {
+            dismissToast(SAVE_ERROR_TOAST_ID);
         }
+    }
+
+    /** @param {KeyboardEvent} event */
+    handleAmountStepKey(event) {
+        const target = event.target;
+        if (!(target instanceof HTMLInputElement) || target.type !== 'number' || !target.hasAttribute('data-step')) return;
+        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+
+        event.preventDefault();
+        const step = Number(target.dataset.step) || 100;
+        const current = Number(target.value) || 0;
+        target.value = String(Math.max(0, current + (event.key === 'ArrowUp' ? step : -step)));
+        target.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    /** @param {MouseEvent} event @param {boolean} pressing */
+    handleAmountStepperPress(event, pressing) {
+        if (!pressing) {
+            this.resetAmountInputSteps();
+            return;
+        }
+
+        const target = event.target;
+        if (!(target instanceof HTMLInputElement) || target.type !== 'number' || !target.hasAttribute('data-step')) return;
+        target.step = target.dataset.step ?? '100';
+    }
+
+    resetAmountInputSteps() {
+        document.querySelectorAll('input[type="number"][data-step]').forEach(input => {
+            /** @type {HTMLInputElement} */ (input).step = '1';
+        });
+    }
+
+    /** @param {WheelEvent} event */
+    handleAmountWheel(event) {
+        const target = event.target;
+        if (!(target instanceof HTMLInputElement) || target.type !== 'number' || !target.hasAttribute('data-step')) return;
+        if (document.activeElement !== target) return;
+
+        event.preventDefault();
+        const step = Number(target.dataset.step) || 100;
+        const current = Number(target.value) || 0;
+        target.value = String(Math.max(0, current + (event.deltaY < 0 ? step : -step)));
+        target.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
     /**
@@ -429,7 +498,8 @@ class HistoricSalaryUI {
         if (!result) return;
 
         if (!result.ok) {
-            alert(result.message);
+            console.warn(result.message);
+            showToast('Saved settings could not be loaded.', 'error');
             return;
         }
 
@@ -453,7 +523,10 @@ class HistoricSalaryUI {
      */
     exportState() {
         const result = storage.exportState(this.storageKey);
-        if (!result.ok) alert(result.message);
+        if (!result.ok) {
+            console.warn(result.message);
+            showToast('Settings could not be exported.', 'error');
+        }
     }
 }
 

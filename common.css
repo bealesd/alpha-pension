@@ -80,6 +80,75 @@
     --border-divider: #64748b;
 }
 
+.toast-container {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: min(360px, calc(100vw - 32px));
+}
+
+.toast {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 8px;
+    padding: 11px 13px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    color: var(--color-text);
+    background: var(--color-bg);
+    box-shadow: var(--color-shadow);
+    font-size: var(--font-base);
+}
+
+.toast-close {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    color: inherit;
+    background: transparent;
+    font-size: 18px;
+    line-height: 24px;
+    cursor: pointer;
+}
+
+.toast-close:hover,
+.toast-close:focus-visible {
+    background: var(--color-primary-light);
+}
+
+.toast-error {
+    border-color: var(--color-danger);
+    color: var(--color-danger);
+    background: var(--color-danger-bg);
+}
+
+.field-error {
+    display: none;
+    min-height: 18px;
+    margin-top: 4px;
+    color: var(--color-danger);
+    font-size: var(--font-sm);
+}
+
+.field-error.is-visible {
+    display: block;
+}
+
+input:user-invalid,
+select:user-invalid,
+td input:user-invalid,
+td select:user-invalid {
+    border-color: var(--color-danger);
+    background: var(--color-danger-bg);
+}
+
 body {
     font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial;
     background: linear-gradient(135deg, var(--color-bg-body-start), var(--color-bg-body-end));

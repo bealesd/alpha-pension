@@ -264,42 +264,83 @@ export function registerTests(runner) {
             it("Negative CPI is rejected and reported", async () => {
                 // Arrange
                 await seedStateAndReload(BASE_STATE);
-                const alerts = captureAlerts();
-
                 // Act
                 changeCpi('-1');
 
                 // Assert
-                expect(alerts.length).toEqual(1);
-                expect(alerts[0].includes('settings.cpi must be a non negative number')).toBeTrue();
+                await waitFor(() => toastMessages().length > 0);
+                expect(toastMessages().some(message => message.includes('Settings could not be saved'))).toBeTrue();
+
+                // Correct the invalid value and verify its alert is dismissed.
+                changeCpi('2');
+                expect(toastMessages().some(message => message.includes('Settings could not be saved'))).toBeFalse();
             });
 
             it("Negative salary and added-pension row values are rejected", async () => {
                 // Arrange
                 await seedStateAndReload(BASE_STATE);
-                const salaryAlerts = captureAlerts();
-
                 // Act
                 addSalaryRow(2027, -1);
 
                 // Assert
-                if (salaryAlerts.length !== 1 || !salaryAlerts[0].includes('salaryRows[1].salary must be a non-negative number')) {
+                await waitFor(() => toastMessages().length > 0);
+                const salaryAlerts = toastMessages();
+                if (!salaryAlerts.some(message => message.includes('Settings could not be saved'))) {
                     throw new Error(`Negative salary alerts: ${JSON.stringify(salaryAlerts)}`);
                 }
 
                 // Arrange
-                const addedAlerts = captureAlerts();
 
                 // Act
                 addAddedRow({ year: 2027, actuaryVersion: '2019-07', type: 'self', period: 'year', added: -1 });
 
                 // Assert
-                const addedValidationAlert = addedAlerts.find(alert =>
-                    alert.includes('addedRows[0].added must be a non-negative number')
+                await waitFor(() => toastMessages().some(message => message.includes('Settings could not be saved')));
+                const addedValidationAlert = toastMessages().find(message =>
+                    message.includes('Settings could not be saved')
                 );
                 if (!addedValidationAlert) {
-                    throw new Error(`Negative added-pension alerts: ${JSON.stringify(addedAlerts)}`);
+                    throw new Error(`Negative added-pension alerts: ${JSON.stringify(toastMessages())}`);
                 }
+            });
+
+            it("Repeated invalid edits show only one unsaved-settings alert", async () => {
+                // Arrange
+                await seedStateAndReload(BASE_STATE);
+                addSalaryRow(2027, -1);
+                const salaryInput = /** @type {HTMLInputElement} */ (
+                    iFrameDocument.querySelector('#salary-table tbody tr:last-child input.salary')
+                );
+
+                // Act
+                salaryInput.value = '-10';
+                dispatchInput(salaryInput);
+
+                // Assert
+                const saveAlerts = toastMessages().filter(message => message.includes('Settings could not be saved'));
+                expect(saveAlerts.length).toEqual(1);
+            });
+
+            it("Whole values remain valid after correcting a negative value during 100-step editing", async () => {
+                // Arrange
+                await seedStateAndReload(BASE_STATE);
+                addSalaryRow(2027, -1);
+                const salaryInput = /** @type {HTMLInputElement} */ (
+                    iFrameDocument.querySelector('#salary-table tbody tr:last-child input.salary')
+                );
+
+                // Simulate a stepper press, then replace the negative value with a valid whole amount.
+                salaryInput.dispatchEvent(new iframeWindow.MouseEvent('mousedown', { bubbles: true }));
+                salaryInput.value = '43';
+
+                // Act
+                salaryInput.dispatchEvent(new iframeWindow.Event('input', { bubbles: true }));
+
+                // Assert
+                expect(salaryInput.step).toEqual('1');
+                expect(salaryInput.checkValidity()).toBeTrue();
+                expect(salaryInput.validity.stepMismatch).toBeFalse();
+                expect(iFrameDocument.querySelector('#salary-table tbody tr:last-child .field-error.is-visible') === null).toBeTrue();
             });
 
             it("Changing CPI updates future CPI and present-value breakdowns", async () => {
@@ -528,14 +569,15 @@ export function registerTests(runner) {
             it("Importing a valid backup replaces the rows and updates the overview", async () => {
                 // Arrange
                 await seedStateAndReload(BASE_STATE);
-                const alerts = captureAlerts();
-
                 // Act
                 selectImportFile(JSON.stringify(SCENARIO_STATE));
-                await waitFor(() => alerts.length > 0);
+                await waitFor(() => toastMessages().length > 0);
 
                 // Assert
-                expect(alerts[0]).toEqual('Settings imported successfully!');
+                const successMessages = toastMessages();
+                if (!successMessages.includes('Settings imported successfully!')) {
+                    throw new Error(`Valid import toast missing: ${JSON.stringify(successMessages)}`);
+                }
                 expect(breakdownRowCount()).toEqual(2);
                 expect(overviewValue('total-salary')).toEqual('£81,538');
                 expect(overviewValue('total-added-pension')).toEqual('£276');
@@ -546,9 +588,8 @@ export function registerTests(runner) {
             it("Exporting after importing returns the imported rows unchanged", async () => {
                 // Arrange
                 await seedStateAndReload(BASE_STATE);
-                const alerts = captureAlerts();
                 selectImportFile(JSON.stringify(SCENARIO_STATE));
-                await waitFor(() => alerts.length > 0);
+                await waitFor(() => toastMessages().length > 0);
                 const capture = captureExport();
 
                 // Act
@@ -563,7 +604,6 @@ export function registerTests(runner) {
             it("Importing an invalid backup shows validation errors and keeps the current rows", async () => {
                 // Arrange
                 await seedStateAndReload(BASE_STATE);
-                const alerts = captureAlerts();
                 const invalidState = {
                     ...SCENARIO_STATE,
                     addedRows: [{ ...SCENARIO_STATE.addedRows[0], type: 'spouse' }]
@@ -571,11 +611,10 @@ export function registerTests(runner) {
 
                 // Act
                 selectImportFile(JSON.stringify(invalidState));
-                await waitFor(() => alerts.length > 0);
+                await waitFor(() => toastMessages().length > 0);
 
                 // Assert
-                expect(alerts[0].includes('not a valid pension settings backup')).toBeTrue();
-                expect(alerts[0].includes('addedRows[0].type must be')).toBeTrue();
+                expect(toastMessages().some(message => message.includes('imported file could not be used'))).toBeTrue();
                 expect(overviewValue('total-salary')).toEqual('£24,407');
                 expect(breakdownRowCount()).toEqual(1);
             });
@@ -583,14 +622,15 @@ export function registerTests(runner) {
             it("Importing a file that is not JSON shows an error and keeps the current rows", async () => {
                 // Arrange
                 await seedStateAndReload(BASE_STATE);
-                const alerts = captureAlerts();
-
                 // Act
                 selectImportFile('this is not json');
-                await waitFor(() => alerts.length > 0);
+                await waitFor(() => toastMessages().length > 0);
 
                 // Assert
-                expect(alerts[0]).toEqual('Invalid file format. Please upload a valid JSON backup.');
+                const malformedMessages = toastMessages();
+                if (!malformedMessages.includes('The imported file could not be used.')) {
+                    throw new Error(`Malformed import toast missing: ${JSON.stringify(malformedMessages)}`);
+                }
                 expect(overviewValue('total-salary')).toEqual('£24,407');
             });
         });
@@ -895,10 +935,9 @@ function captureExport() {
     return capture;
 }
 
-function captureAlerts() {
-    const alerts = [];
-    iframeWindow.alert = message => alerts.push(String(message));
-    return alerts;
+function toastMessages() {
+    return [...iFrameDocument.querySelectorAll('.toast-message')]
+        .map(message => message.textContent.trim());
 }
 
 function selectImportFile(contents) {

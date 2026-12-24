@@ -1,4 +1,5 @@
 import { TotalPension } from "./pension-forecast.js";
+import { showToast, updateFieldError } from "../../scripts/toast.js";
 
 const DOM_IDS = Object.freeze({
     form: 'pension-form',
@@ -217,7 +218,12 @@ class PensionCalculatorUI {
             cpi: this.cpiInput.value,
             rows: this.getRows()
         };
-        localStorage.setItem(this.STORAGE_KEY, JSON.stringify(state));
+        try {
+            localStorage.setItem(this.STORAGE_KEY, JSON.stringify(state));
+        } catch (error) {
+            console.warn('Browser storage is unavailable.', error);
+            showToast('Settings could not be saved. Check browser storage.', 'error');
+        }
     }
 
     resetData() {
@@ -227,12 +233,17 @@ class PensionCalculatorUI {
     }
 
     updatePensionForecast(event) {
-        if (event?.target?.tagName === "INPUT" && !event.target.checkValidity()) {
-            event.target.reportValidity();
-            return;
+        if (event?.target instanceof HTMLInputElement) {
+            updateFieldError(event.target);
+            if (!event.target.checkValidity()) {
+                this.pensionForecastElement.textContent = "Error";
+                return;
+            }
         }
 
         if (this.form && !this.form.checkValidity()) {
+            const invalidInput = this.form.querySelector("input:invalid");
+            if (invalidInput instanceof HTMLInputElement) updateFieldError(invalidInput);
             this.pensionForecastElement.textContent = "Error";
             return;
         }
