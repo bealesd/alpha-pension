@@ -321,6 +321,19 @@ export function registerTests(runner) {
         });
 
         describe("Overview and year-by-year breakdown", () => {
+            it("Each main page section is a card without an outer shell card", async () => {
+                const container = iFrameDocument.querySelector('.container');
+                const cards = [...iFrameDocument.querySelectorAll('.container > section.section, .container > section.summary')];
+                const cardBackground = iFrameDocument.defaultView.getComputedStyle(cards[0]).backgroundColor;
+
+                expect(cards.length).toEqual(6);
+                expect(iFrameDocument.defaultView.getComputedStyle(container).backgroundColor).toEqual('rgba(0, 0, 0, 0)');
+                expect(cards.every(card => iFrameDocument.defaultView.getComputedStyle(card).backgroundColor === cardBackground)).toBeTrue();
+                expect(iFrameDocument.querySelector('.summary h2').textContent).toEqual('Summary');
+                expect(iFrameDocument.defaultView.getComputedStyle(iFrameDocument.querySelector('.summary-card')).backgroundImage !== 'none').toBeTrue();
+                expect(iFrameDocument.querySelectorAll('.summary-grid .summary-card').length).toEqual(6);
+            });
+
             it("Search and sort work together in the breakdown table", async () => {
                 await seedStateAndReload({
                     ...SCENARIO_STATE,
@@ -460,7 +473,7 @@ export function registerTests(runner) {
                 expect(iFrameDocument.defaultView.getComputedStyle(yearHeader.querySelector('.table-heading-mobile')).display).toEqual('inline');
                 const addedTableWrapper = iFrameDocument.querySelector('#added-table').closest('.table-wrapper');
                 expect(addedTableWrapper.scrollWidth <= addedTableWrapper.clientWidth).toBeTrue();
-                iframe.style.width = '500px';
+                iframe.style.width = '480px';
                 expect(iFrameDocument.defaultView.getComputedStyle(iFrameDocument.querySelector('.breakdown-wrapper')).maxHeight).toEqual('none');
 
                 try {
