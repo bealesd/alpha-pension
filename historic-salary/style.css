@@ -193,6 +193,11 @@
     line-height: 1.4;
 }
 
+.projection-note {
+    padding-top: 10px;
+    border-top: 1px solid var(--color-border);
+}
+
 .header-actions {
     display: flex;
     align-items: center;

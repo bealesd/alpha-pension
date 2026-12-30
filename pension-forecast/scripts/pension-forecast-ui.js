@@ -1,4 +1,5 @@
 import { TotalPension } from "./pension-forecast.js";
+import { ALPHA_NORMAL_PENSION_AGE } from "../../scripts/member-timeline.js";
 import { showToast, updateFieldError } from "../../scripts/toast.js";
 
 const DOM_IDS = Object.freeze({
@@ -6,6 +7,7 @@ const DOM_IDS = Object.freeze({
     dob: 'dob',
     retirementAge: 'retirement-age',
     pensionStartAge: 'pension-start-age',
+    pensionStartAgeWarning: 'pension-start-age-warning',
     salary: 'salary',
     accrued: 'accrued',
     cpi: 'cpi',
@@ -249,6 +251,18 @@ class PensionCalculatorUI {
         }
 
         this.saveState();
+
+        if (+this.pensionStartAgeInput.value > ALPHA_NORMAL_PENSION_AGE) {
+            const warning = document.getElementById(DOM_IDS.pensionStartAgeWarning);
+            warning.hidden = false;
+            warning.textContent = `Late retirement reduction factors are unavailable above age ${ALPHA_NORMAL_PENSION_AGE}.`;
+            this.pensionForecastElement.textContent = "Unavailable";
+            return;
+        }
+
+        const warning = document.getElementById(DOM_IDS.pensionStartAgeWarning);
+        warning.hidden = true;
+        warning.textContent = '';
 
         const parsedRows = this.getRows().map(row => ({
             ...row,

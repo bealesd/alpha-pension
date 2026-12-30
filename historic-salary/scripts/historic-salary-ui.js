@@ -508,6 +508,15 @@ class HistoricSalaryUI {
         const settings = this.getSettings();
         const salaryRows = this.readSalaryRows();
         const addedRows = this.readAddedRows();
+        const today = Temporal.Now.plainDateISO();
+        const hasFutureRows = [...salaryRows, ...addedRows].some(row =>
+            Temporal.PlainDate.compare(
+                Temporal.PlainDate.from({ year: row.year, month: 4, day: 1 }),
+                today
+            ) > 0
+        );
+        const futureProjectionWarning = document.getElementById(DOM_IDS.futureProjectionWarning);
+        if (futureProjectionWarning) futureProjectionWarning.hidden = !hasFutureRows;
 
         const result = this.calculator.calculate({ salaryRows, addedRows, settings });
         this.latestYear = result.latestYear;

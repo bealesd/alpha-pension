@@ -387,6 +387,48 @@ export function registerTests(runner) {
                 expect(Number(iFrameDocument.querySelector('#years-until-npa').textContent)).toEqual(yearsBeforeDobChange - 5);
             });
 
+            it("Future-dated salary rows show and clear the projection warning", async () => {
+                await seedStateAndReload(BASE_STATE);
+                const warning = iFrameDocument.querySelector('#future-projection-warning');
+                expect(warning.hidden).toBeTrue();
+
+                addSalaryRow(2090, 50000);
+                expect(warning.hidden).toBeFalse();
+                expect(warning.textContent.includes('projections, not historical records')).toBeTrue();
+
+                removeSalaryRow(2090);
+                expect(warning.hidden).toBeTrue();
+            });
+
+            it("Pension forecast warns when late-retirement factors are unavailable", async () => {
+                const storageKey = 'pensionCalculatorState';
+                const previousState = localStorage.getItem(storageKey);
+                localStorage.removeItem(storageKey);
+
+                const forecastFrame = document.createElement('iframe');
+                const loaded = waitForIframeLoad(forecastFrame);
+                forecastFrame.src = '../pension-forecast/index.html';
+                document.body.appendChild(forecastFrame);
+
+                try {
+                    await loaded;
+                    const forecastDocument = forecastFrame.contentDocument;
+                    const forecastWindow = forecastFrame.contentWindow;
+                    const pensionStartAge = forecastDocument.querySelector('#pension-start-age');
+                    pensionStartAge.value = '69';
+                    pensionStartAge.dispatchEvent(new forecastWindow.Event('input', { bubbles: true }));
+
+                    const warning = forecastDocument.querySelector('#pension-start-age-warning');
+                    expect(warning.hidden).toBeFalse();
+                    expect(warning.textContent).toEqual('Late retirement reduction factors are unavailable above age 68.');
+                    expect(forecastDocument.querySelector('#pension-forecast-value').textContent).toEqual('Unavailable');
+                } finally {
+                    forecastFrame.remove();
+                    if (previousState === null) localStorage.removeItem(storageKey);
+                    else localStorage.setItem(storageKey, previousState);
+                }
+            });
+
             it("Search and sort work together in the breakdown table", async () => {
                 await seedStateAndReload({
                     ...SCENARIO_STATE,

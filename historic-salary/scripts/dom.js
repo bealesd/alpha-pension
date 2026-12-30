@@ -23,6 +23,7 @@ export const DOM_IDS = Object.freeze({
     totalCombined: 'total-combined',
 
     inflationInfo: 'inflation-info',
+    futureProjectionWarning: 'future-projection-warning',
     exportButton: 'export-btn',
     importButton: 'import-btn',
     importFile: 'import-file',
