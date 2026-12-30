@@ -1,5 +1,6 @@
 import { contributionRates } from "../../data/contribution-rates/contribution-rates.js";
 
+const warnedYears = new Set();
 
 export class EmployeeContributions {
     
@@ -20,7 +21,10 @@ export class EmployeeContributions {
 
         // Clamp the year to the known boundaries
         if (year < minYear) {
-            console.warn(`EmployeeContributions: No rates available for ${year}. Falling back to rates for ${minYear}.`);
+            if (!warnedYears.has(year)) {
+                console.warn(`EmployeeContributions: No rates available for ${year}. Falling back to rates for ${minYear}.`);
+                warnedYears.add(year);
+            }
             effectiveYear = minYear;
         } else if (year > maxYear) {
             // No warning needed for future years, just use the latest available

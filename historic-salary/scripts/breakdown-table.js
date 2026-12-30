@@ -66,7 +66,6 @@ export class BreakdownTable {
 
         this.renderHeaders();
         this.renderColumnControls();
-        this.observeThemeChanges();
         this.observeHorizontalScroll();
     }
 
@@ -101,12 +100,6 @@ export class BreakdownTable {
         this.enhancedTable?.refresh();
     }
 
-    observeThemeChanges() {
-        this.applyStickyHeaderTheme();
-        new MutationObserver(() => this.applyStickyHeaderTheme())
-            .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    }
-
     observeHorizontalScroll() {
         const wrapper = document.querySelector('.breakdown-wrapper');
         if (!wrapper) return;
@@ -117,15 +110,6 @@ export class BreakdownTable {
 
         wrapper.addEventListener('scroll', syncScrolledState, { passive: true });
         syncScrolledState();
-    }
-
-    applyStickyHeaderTheme() {
-        const dark = document.documentElement.getAttribute('data-theme') === 'dark';
-        document.querySelectorAll('#breakdown-table thead th.sticky-col').forEach(header => {
-            header.style.setProperty('background', dark ? '#1e2430' : '#f8fafc', 'important');
-            header.style.setProperty('border-top', '3px solid #94a3b8', 'important');
-            header.style.setProperty('box-shadow', 'none', 'important');
-        });
     }
 
     /**

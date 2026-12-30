@@ -2,6 +2,7 @@ import { TotalPension } from "../pension-forecast/scripts/pension-forecast.js";
 import { RegularPension } from "../pension-forecast/scripts/regular-pension.js";
 import { AddedPension } from "../scripts/added-pension.js";
 import { MemberTimeline } from "../scripts/member-timeline.js";
+import { EmployeeContributions } from "../historic-salary/scripts/employee-contributions.js";
 
 /**
  * @typedef {Object} AddedPensionRow
@@ -66,6 +67,26 @@ function stubTotalPensionParts(spy, sut, { accrued = 0, regular = 0, added = 0, 
  */
 export function registerTests(runner) {
     const { it, describe, expect, spy } = runner;
+
+    describe("EmployeeContributions.calculateCost", () => {
+        it("Warns once per unsupported year while using fallback rates", () => {
+            const originalWarn = console.warn;
+            const warnings = [];
+            console.warn = message => warnings.push(message);
+
+            try {
+                EmployeeContributions.calculateCost(2015, 1000);
+                EmployeeContributions.calculateCost(2020, 2000);
+                EmployeeContributions.calculateCost(2015, 1000);
+            } finally {
+                console.warn = originalWarn;
+            }
+
+            expect(warnings.length).toBe(2);
+            expect(warnings[0].includes('No rates available for 2015')).toBeTrue();
+            expect(warnings[1].includes('No rates available for 2020')).toBeTrue();
+        });
+    });
 
     describe("pension-forecast.js Unit Tests", () => {
         describe("TotalPension.calculate", () => {
