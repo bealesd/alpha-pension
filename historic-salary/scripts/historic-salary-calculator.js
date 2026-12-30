@@ -10,7 +10,7 @@ import { EmployeeContributions } from './employee-contributions.js';
 import {
     ADDED_PENSION_GROUP,
     ADDED_PENSION_PERIOD,
-    CONTRIBUTION_RATE,
+    SALARY_PENSION_ACCRUAL_RATE,
     VALID_ADDED_PENSION_PERIODS,
     VALID_ADDED_PENSION_TYPES
 } from './constants.js';
@@ -147,7 +147,7 @@ export class HistoricSalaryCalculator {
      */
     getSpSummary(salaryRow, schemeStartDate) {
         const input = salaryRow ? salaryRow.salary : 0;
-        const unadjusted = salaryRow ? input * CONTRIBUTION_RATE : 0;
+        const unadjusted = salaryRow ? input * SALARY_PENSION_ACCRUAL_RATE : 0;
 
         return {
             input,

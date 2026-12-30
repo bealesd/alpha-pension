@@ -4,7 +4,7 @@
  * @import { AddedPensionType, AddedRow, SalaryRow, Settings } from './types.js'
  */
 import { cpiSeptember } from '../../data/inflation/cpi-september.js';
-import { MemberTimeline } from '../../scripts/member-timeline.js';
+import { ALPHA_NORMAL_PENSION_AGE, MemberTimeline } from '../../scripts/member-timeline.js';
 import TableEnhancer from '../../scripts/table-enhancer.js';
 import {
     ADDED_PENSION_PERIOD,
@@ -14,6 +14,7 @@ import {
     DEFAULT_DOB,
     DEFAULT_SALARY,
     DEFAULT_STORAGE_KEY,
+    SALARY_PENSION_ACCRUAL_RATE,
     THEME_KEY
 } from './constants.js';
 import { BreakdownTable } from './breakdown-table.js';
@@ -189,6 +190,7 @@ class HistoricSalaryUI {
             latestYear: this.latestYear,
             lastYearOfCpi: LAST_YEAR_OF_CPI
         });
+        this.updateAssumptionCallout();
         this.historySnapshot = { state: this.serializeState(), label: 'Initial state' };
         this.updateHistoryButtons();
     }
@@ -254,6 +256,7 @@ class HistoricSalaryUI {
         dobInput.addEventListener('input', () => {
             updateFieldError(dobInput);
             this.update();
+            this.updateAssumptionCallout();
             this.scheduleHistory('Date of birth', false, '#dob');
         });
         cpiInput.addEventListener('input', () => {
@@ -487,6 +490,15 @@ class HistoricSalaryUI {
         } catch {
             return Temporal.PlainDate.from(DEFAULT_DOB);
         }
+    }
+
+    updateAssumptionCallout() {
+        const dob = this.parseDob(inputById(DOM_IDS.dob).value);
+        const currentAge = MemberTimeline.getMemberAgeAtDate(dob, Temporal.Now.plainDateISO());
+
+        setText('scheme-accrual-rate', `${(SALARY_PENSION_ACCRUAL_RATE * 100).toFixed(2)}%`);
+        setText('normal-pension-age', String(ALPHA_NORMAL_PENSION_AGE));
+        setText('years-until-npa', String(Math.max(0, ALPHA_NORMAL_PENSION_AGE - currentAge)));
     }
 
     /**

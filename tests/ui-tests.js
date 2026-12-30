@@ -321,17 +321,70 @@ export function registerTests(runner) {
         });
 
         describe("Overview and year-by-year breakdown", () => {
+            it("Main page grid stacks at 1100px and pairs assumptions with salary above it", async () => {
+                await seedStateAndReload(BASE_STATE);
+                const originalWidth = iframe.style.width;
+                const assumptions = iFrameDocument.querySelector('.section-assumptions');
+                const salary = iFrameDocument.querySelector('.section-salary');
+
+                try {
+                    iframe.style.width = '1100px';
+                    await waitFor(() => iFrameDocument.defaultView.innerWidth === 1100);
+                    expect(salary.getBoundingClientRect().top > assumptions.getBoundingClientRect().top).toBeTrue();
+
+                    iframe.style.width = '1101px';
+                    await waitFor(() => iFrameDocument.defaultView.innerWidth === 1101);
+                    expect(salary.getBoundingClientRect().top).toEqual(assumptions.getBoundingClientRect().top);
+                    expect(assumptions.getBoundingClientRect().right <= salary.getBoundingClientRect().left).toBeTrue();
+                } finally {
+                    iframe.style.width = originalWidth;
+                }
+            });
+
+            it("Table compaction follows section card width", async () => {
+                await seedStateAndReload(BASE_STATE);
+                const originalWidth = iframe.style.width;
+
+                try {
+                    iframe.style.width = '1200px';
+                    await waitFor(() => iFrameDocument.defaultView.innerWidth === 1200);
+
+                    const salaryCard = iFrameDocument.querySelector('.section-salary');
+                    const addedCard = iFrameDocument.querySelector('.section-added-pension');
+                    const salaryHeader = iFrameDocument.querySelector('#salary-table thead th');
+                    const addedHeader = iFrameDocument.querySelector('#added-table thead th');
+
+                    expect(salaryCard.getBoundingClientRect().width < addedCard.getBoundingClientRect().width).toBeTrue();
+                    expect(iFrameDocument.defaultView.getComputedStyle(salaryCard).containerType).toEqual('inline-size');
+                    expect(iFrameDocument.defaultView.getComputedStyle(salaryHeader).paddingLeft).toEqual('4px');
+                    expect(iFrameDocument.defaultView.getComputedStyle(addedHeader).paddingLeft).toEqual('8px');
+                } finally {
+                    iframe.style.width = originalWidth;
+                }
+            });
+
             it("Each main page section is a card without an outer shell card", async () => {
                 const container = iFrameDocument.querySelector('.container');
                 const cards = [...iFrameDocument.querySelectorAll('.container > section.section, .container > section.summary')];
                 const cardBackground = iFrameDocument.defaultView.getComputedStyle(cards[0]).backgroundColor;
 
-                expect(cards.length).toEqual(6);
+                expect(cards.length).toEqual(5);
                 expect(iFrameDocument.defaultView.getComputedStyle(container).backgroundColor).toEqual('rgba(0, 0, 0, 0)');
                 expect(cards.every(card => iFrameDocument.defaultView.getComputedStyle(card).backgroundColor === cardBackground)).toBeTrue();
-                expect(iFrameDocument.querySelector('.summary h2').textContent).toEqual('Summary');
+                expect(iFrameDocument.querySelector('.summary h2').textContent).toEqual('Contribution Summary');
                 expect(iFrameDocument.defaultView.getComputedStyle(iFrameDocument.querySelector('.summary-card')).backgroundImage !== 'none').toBeTrue();
                 expect(iFrameDocument.querySelectorAll('.summary-grid .summary-card').length).toEqual(6);
+            });
+
+            it("Assumptions callout shows model rates and updates years until NPA with DOB", async () => {
+                await seedStateAndReload(BASE_STATE);
+                expect(iFrameDocument.querySelector('#assumption-callout-heading').textContent).toEqual('How Alpha is modelled');
+                expect(iFrameDocument.querySelector('#scheme-accrual-rate').textContent).toEqual('2.32%');
+                expect(iFrameDocument.querySelector('#normal-pension-age').textContent).toEqual('68');
+
+                const yearsBeforeDobChange = Number(iFrameDocument.querySelector('#years-until-npa').textContent);
+                changeDob('1975-01-01');
+                expect(Number(iFrameDocument.querySelector('#years-until-npa').textContent)).toEqual(yearsBeforeDobChange - 5);
             });
 
             it("Search and sort work together in the breakdown table", async () => {

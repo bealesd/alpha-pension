@@ -10,7 +10,7 @@
 
 <body>
     <div class="container">
-        <header class="header">
+        <header class="header page-header">
             <h2>Historic Alpha Pension Forecast</h2>
 
             <div class="header-actions">
@@ -74,13 +74,7 @@
             </div>
         </header>
 
-        <section class="section">
-            <p class="intro" id="inflation-info">
-                The calculator has no historical inflation figures beyond September <span data-bind="last-year-of-cpi"></span>. 
-                Any later calculations will be adjusted by user inflation.</p>
-        </section>
-
-        <section class="section">
+        <section class="section section-assumptions">
             <div class="section-heading">
                 <h2>Assumptions</h2>
             </div>
@@ -99,9 +93,31 @@
                 </div>
 
             </div>
+
+            <aside class="assumption-callout" aria-labelledby="assumption-callout-heading">
+                <h3 id="assumption-callout-heading">How Alpha is modelled</h3>
+                <dl class="assumption-facts">
+                    <div class="assumption-fact">
+                        <dt>Salary pension accrual</dt>
+                        <dd><span id="scheme-accrual-rate"></span> of pensionable salary per scheme year</dd>
+                    </div>
+                    <div class="assumption-fact">
+                        <dt>Normal pension age used by model</dt>
+                        <dd><span id="normal-pension-age"></span></dd>
+                    </div>
+                    <div class="assumption-fact">
+                        <dt>Full years until NPA</dt>
+                        <dd><span id="years-until-npa"></span></dd>
+                    </div>
+                </dl>
+                <p class="assumption-note">
+                    Historical CPI is available through September <span data-bind="last-year-of-cpi"></span>.
+                    Later years use the future yearly inflation rate above.
+                </p>
+            </aside>
         </section>
 
-        <section class="section">
+        <section class="section section-salary">
             <div class="section-heading">
                 <h2>Salary history</h2>
             </div>
@@ -125,7 +141,7 @@
             <button id="add-salary-row" class="button">Add year</button>
         </section>
 
-        <section class="section">
+        <section class="section section-added-pension">
             <div class="section-heading">
                 <h2>Added pension contributions</h2>
             </div>
@@ -193,7 +209,7 @@
             </div>
         </section>
 
-        <section class="section">
+        <section class="section section-breakdown">
             <div class="section-heading">
                 <h2>Year-by-year breakdown</h2>
             </div>

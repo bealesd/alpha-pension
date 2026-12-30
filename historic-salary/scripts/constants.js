@@ -10,8 +10,8 @@ export const DEFAULT_ACTUARY_VERSION = '2025-02';
 export const DEFAULT_SALARY = 40000;
 export const DEFAULT_ADDED = 4000;
 
-/** Share of salary paid into the salary pension. */
-export const CONTRIBUTION_RATE = 0.0232;
+/** Pension earned each scheme year as a share of pensionable salary. */
+export const SALARY_PENSION_ACCRUAL_RATE = 0.0232;
 
 export const ADDED_PENSION_TYPE = Object.freeze({
     SELF: 'self',

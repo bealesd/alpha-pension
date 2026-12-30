@@ -1,5 +1,6 @@
 import { RegularPension } from "./regular-pension.js";
 import { AddedPension } from "../../scripts/added-pension.js";
+import { ALPHA_NORMAL_PENSION_AGE } from "../../scripts/member-timeline.js";
 import earlyPaymentReductionFactorsForNpa from "../../data/factors/early-payment-reduction-factors-for-npa-2025-02.js";
 
 export class TotalPension {
@@ -15,10 +16,8 @@ export class TotalPension {
      * @param {Number} earlyRetirementAge
      */
     getEarlyPaymentReductionFactors = (earlyRetirementAge) => {
-        // NPA is state pension age, which is currently set at 68
         // EPA is effective pension age which can be up to NPA -3
         // Currently EPA is not part of this calculator
-        const NPA = 68;
-        return earlyPaymentReductionFactorsForNpa[NPA][earlyRetirementAge];
+        return earlyPaymentReductionFactorsForNpa[ALPHA_NORMAL_PENSION_AGE][earlyRetirementAge];
     };
 }

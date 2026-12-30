@@ -1,3 +1,5 @@
+export const ALPHA_NORMAL_PENSION_AGE = 68;
+
 export class MemberTimeline  {
     /**
     * Calculation date for 19/20 will be 01 April 2019.
@@ -44,7 +46,7 @@ export class MemberTimeline  {
     * @returns {number} The count of April 1sts
     */
     static getAprilFirsts(dob, schemeEndDate) {
-        const age68 = dob.add({ years: 68 });
+        const npaDate = dob.add({ years: ALPHA_NORMAL_PENSION_AGE });
 
         // 1. Find the year of the first April 1st to count
         let startYear = schemeEndDate.year;
@@ -54,9 +56,9 @@ export class MemberTimeline  {
         }
 
         // 2. Find the year of the last April 1st to count
-        let endYear = age68.year;
+        let endYear = npaDate.year;
         // If the 68th birthday is strictly BEFORE April 1st, we don't count that year's April 1st
-        if (age68.month < 4 || (age68.month === 4 && age68.day < 1)) {
+        if (npaDate.month < 4 || (npaDate.month === 4 && npaDate.day < 1)) {
             endYear--;
         }
 

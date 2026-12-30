@@ -7,7 +7,7 @@ import { alphaAddedPensionRevaluationFactorByYears201907 } from "../data/factors
 import { alphaAddedPensionByPeriodicalContributionFactorsForNpa201604 } from "../data/factors/alpha-added-pension-by-periodical-contribution-factors-for-npa-2016-04.js";
 import { alphaAddedPensionRevaluationFactorByYears201506 } from "../data/factors/alpha-added-pension-revaluation-factors-by-years-2015-06.js";
 
-import { MemberTimeline  } from "./member-timeline.js";
+import { ALPHA_NORMAL_PENSION_AGE, MemberTimeline } from "./member-timeline.js";
 
 export class AddedPension {
     calculate(memberData) {
@@ -48,15 +48,13 @@ export class AddedPension {
     };
 
     getAddedPensionByPeriodicalContributionFactors = (age, type, actuaryVersion) => {
-        // NPA is state pension age, which is currently set at 68
-        const NPA = 68;
         let factor;
         if (actuaryVersion == '2025-02')
-            factor = alphaAddedPensionByPeriodicalContributionFactorsForNpa202502[NPA][age][type];
+            factor = alphaAddedPensionByPeriodicalContributionFactorsForNpa202502[ALPHA_NORMAL_PENSION_AGE][age][type];
         else if (actuaryVersion == '2016-04')
-            factor = alphaAddedPensionByPeriodicalContributionFactorsForNpa201604[NPA][age][type];
+            factor = alphaAddedPensionByPeriodicalContributionFactorsForNpa201604[ALPHA_NORMAL_PENSION_AGE][age][type];
         else
-            factor = alphaAddedPensionByPeriodicalContributionFactorsForNpa201907[NPA][age][type];
+            factor = alphaAddedPensionByPeriodicalContributionFactorsForNpa201907[ALPHA_NORMAL_PENSION_AGE][age][type];
 
         return factor;
     };
