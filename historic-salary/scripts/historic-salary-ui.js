@@ -230,6 +230,9 @@ class HistoricSalaryUI {
             });
             tableBody(tableId).addEventListener('change', event => {
                 if (event.target instanceof HTMLSelectElement) updateFieldError(event.target);
+                if (event.target instanceof HTMLSelectElement && event.target.classList.contains(DOM_CLASSES.type)) {
+                    this.updateAddedTypeLabel(event.target);
+                }
                 this.update();
                 this.scheduleHistory(this.getHistoryLabel(event.target), false, this.getHistoryFocusTarget(event.target));
             });
@@ -258,6 +261,7 @@ class HistoricSalaryUI {
             this.update();
             this.scheduleHistory('CPI', false, '#cpi');
         });
+        window.addEventListener('resize', () => this.updateAddedTypeLabels());
         themeToggle?.addEventListener('click', () => this.handleThemeToggle());
     }
 
@@ -383,11 +387,33 @@ class HistoricSalaryUI {
 
         cellInput(tr, DOM_CLASSES.actuaryVersion).value = data.actuaryVersion || DEFAULT_ACTUARY_VERSION;
         cellInput(tr, DOM_CLASSES.year).value = String(data.year ?? this.currentYear);
-        cellInput(tr, DOM_CLASSES.type).value = type;
+        const typeSelect = cellInput(tr, DOM_CLASSES.type);
+        typeSelect.value = type;
+        this.updateAddedTypeLabel(typeSelect);
         cellInput(tr, DOM_CLASSES.period).value = period;
         cellInput(tr, DOM_CLASSES.added).value = String(data.added ?? 0);
 
         tableBody(DOM_IDS.addedTable).appendChild(tr);
+    }
+
+    updateAddedTypeLabels() {
+        tableBody(DOM_IDS.addedTable).querySelectorAll('select.type').forEach(select => {
+            this.updateAddedTypeLabel(/** @type {HTMLSelectElement} */ (select));
+        });
+    }
+
+    /** @param {HTMLSelectElement} select */
+    updateAddedTypeLabel(select) {
+        const compact = window.matchMedia('(max-width: 570px)').matches;
+        select.querySelectorAll('option').forEach(option => {
+            option.textContent = option.value === ADDED_PENSION_TYPE.DEPENDANTS && compact
+                ? 'Dep.'
+                : option.value === ADDED_PENSION_TYPE.DEPENDANTS ? 'Dependants' : 'Self';
+        });
+
+        const selectedLabel = select.value === ADDED_PENSION_TYPE.DEPENDANTS ? 'Dependants' : 'Self';
+        select.title = selectedLabel;
+        select.setAttribute('aria-label', `Contribution type: ${selectedLabel}`);
     }
 
     /**

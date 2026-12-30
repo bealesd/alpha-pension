@@ -124,12 +124,21 @@
 }
 
 @keyframes history-flash {
-    0%, 75% { outline-color: var(--color-primary); }
-    100% { outline-color: transparent; }
+
+    0%,
+    75% {
+        outline-color: var(--color-primary);
+    }
+
+    100% {
+        outline-color: transparent;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .history-flash { animation: none; }
+    .history-flash {
+        animation: none;
+    }
 }
 
 button:focus-visible,
@@ -208,6 +217,10 @@ td input {
     width: 1%;
 }
 
+.table-heading-mobile {
+    display: none;
+}
+
 /* Filter Pills / Legend */
 .column-controls {
     display: flex;
@@ -255,7 +268,6 @@ td input {
 /* Breakdown Table & Scroll Container */
 .breakdown-wrapper {
     width: 100%;
-    max-height: 75vh;
     overflow: auto;
     border: 1px solid var(--color-border-table);
     border-radius: var(--radius);
@@ -281,7 +293,7 @@ td input {
 
 .breakdown-table thead th {
     position: sticky;
-    top: 0;
+    top: auto;
     z-index: 5;
     color: var(--table-header-text);
     border-top: 3px solid var(--accent, var(--color-border-table));
@@ -401,6 +413,115 @@ td input {
     }
 }
 
+@media (max-width: 760px) {
+
+    .compact-table th,
+    .compact-table td {
+        padding: 8px 5px;
+    }
+
+    .compact-table th {
+        font-size: 12px;
+        white-space: normal;
+    }
+
+    .compact-table th.ts-sortable {
+        padding-right: 20px !important;
+    }
+
+    .compact-table input,
+    .compact-table select {
+        padding: 6px 8px;
+    }
+}
+
+@media (max-width: 660px) {
+    .table-heading-full {
+        display: none;
+    }
+
+    .table-heading-mobile {
+        display: inline;
+    }
+
+    .compact-table th,
+    .compact-table td {
+        padding: 6px 4px;
+    }
+
+    #added-table thead th {
+        max-width: 84px;
+        white-space: normal;
+    }
+
+    .added-pension-table-wrapper {
+        display: block;
+        width: 100%;
+    }
+
+    #added-table {
+        width: 100%;
+        table-layout: fixed;
+    }
+
+    #added-table {
+        width: 100%;
+        min-width: 396px;
+        table-layout: fixed;
+    }
+
+    #added-table th:nth-child(1),
+    #added-table td:nth-child(1) {
+        width: 58px;
+    }
+
+    /* Year (Apr) */
+    #added-table th:nth-child(2),
+    #added-table td:nth-child(2) {
+        width: 88px;
+    }
+
+    /* Actuary Version */
+    #added-table th:nth-child(3),
+    #added-table td:nth-child(3) {
+        width: 64px;
+    }
+
+    /* Type */
+    #added-table th:nth-child(4),
+    #added-table td:nth-child(4) {
+        width: 68px;
+    }
+
+    /* Period */
+    #added-table th:nth-child(5),
+    #added-table td:nth-child(5) {
+        width: 74px;
+    }
+
+    /* Amount */
+    #added-table th:nth-child(6),
+    #added-table td:nth-child(6) {
+        width: 28px;
+    }
+
+    /* Remove button */
+
+    #added-table input,
+    #added-table select {
+        width: 100%;
+        min-width: 0;
+        padding-right: 3px;
+        padding-left: 3px;
+        font-size: 12px;
+    }
+
+    #added-table .remove-row {
+        width: 24px;
+        padding: 3px;
+    }
+}
+
 @media (max-width: 520px) {
     body {
         padding: 12px;
@@ -441,7 +562,4 @@ td input {
         flex: 0 0 auto;
     }
 
-    .breakdown-wrapper {
-        max-height: clamp(240px, 55vh, 460px);
-    }
 }

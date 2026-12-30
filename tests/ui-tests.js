@@ -443,7 +443,25 @@ export function registerTests(runner) {
             it("Mobile breakdown keeps only year and age sticky and scrolls column controls", async () => {
                 await seedStateAndReload(SCENARIO_STATE);
                 const originalWidth = iframe.style.width;
+                iframe.style.width = '750px';
+                await waitFor(() => iFrameDocument.defaultView.innerWidth <= 760);
+                expect(iFrameDocument.defaultView.getComputedStyle(iFrameDocument.querySelector('#salary-table th')).fontSize).toEqual('12px');
+                expect(iFrameDocument.defaultView.getComputedStyle(iFrameDocument.querySelector('#salary-table th')).paddingLeft).toEqual('5px');
+                expect(iFrameDocument.defaultView.getComputedStyle(iFrameDocument.querySelector('#salary-table th')).paddingRight).toEqual('20px');
+                expect(iFrameDocument.defaultView.getComputedStyle(iFrameDocument.querySelector('#added-table th')).whiteSpace).toEqual('normal');
+                const yearHeader = iFrameDocument.querySelector('#added-table thead th:first-child');
+                const amountHeader = iFrameDocument.querySelector('#added-table thead th:nth-child(5)');
+                expect(iFrameDocument.defaultView.getComputedStyle(yearHeader.querySelector('.table-heading-full')).display).toEqual('inline');
+                expect(iFrameDocument.defaultView.getComputedStyle(amountHeader.querySelector('.table-heading-full')).display).toEqual('inline');
+                iframe.style.width = '570px';
+                await waitFor(() => iFrameDocument.defaultView.innerWidth <= 570);
+                await waitFor(() => iFrameDocument.querySelector('#added-table .type').options[1].textContent === 'Dep.');
+                expect(iFrameDocument.defaultView.getComputedStyle(yearHeader.querySelector('.table-heading-full')).display).toEqual('none');
+                expect(iFrameDocument.defaultView.getComputedStyle(yearHeader.querySelector('.table-heading-mobile')).display).toEqual('inline');
+                const addedTableWrapper = iFrameDocument.querySelector('#added-table').closest('.table-wrapper');
+                expect(addedTableWrapper.scrollWidth <= addedTableWrapper.clientWidth).toBeTrue();
                 iframe.style.width = '500px';
+                expect(iFrameDocument.defaultView.getComputedStyle(iFrameDocument.querySelector('.breakdown-wrapper')).maxHeight).toEqual('none');
 
                 try {
                     await waitFor(() => iFrameDocument.defaultView.matchMedia('(max-width: 520px)').matches);
@@ -463,7 +481,9 @@ export function registerTests(runner) {
                     expect(iFrameDocument.defaultView.getComputedStyle(controls).overflowX).toEqual('auto');
                     expect(iFrameDocument.defaultView.getComputedStyle(controls.firstElementChild).flexShrink).toEqual('0');
                     expect(controls.scrollWidth > controls.clientWidth).toBeTrue();
-                    expect(styles('.breakdown-wrapper').maxHeight).toEqual('460px');
+                    const breakdownWrapper = iFrameDocument.querySelector('.breakdown-wrapper');
+                    expect(styles('.breakdown-wrapper').maxHeight).toEqual('none');
+                    expect(breakdownWrapper.scrollHeight <= breakdownWrapper.clientHeight).toBeTrue();
                     expect(styles('body').scrollbarWidth).toEqual('thin');
                     expect(styles('.table-wrapper').scrollbarWidth).toEqual('thin');
                     expect(styles('#breakdown-column-controls').scrollbarWidth).toEqual('thin');
@@ -471,6 +491,19 @@ export function registerTests(runner) {
                     expect(scrollbarWidth(iFrameDocument.body)).toEqual('6px');
                     expect(scrollbarWidth(iFrameDocument.querySelector('.breakdown-wrapper'))).toEqual('6px');
                     expect(scrollbarWidth(controls)).toEqual('6px');
+
+                    const addedType = [...iFrameDocument.querySelectorAll('#added-table .type')]
+                        .find(select => select.value === 'dependants');
+                    expect(styles('#added-table thead th').whiteSpace).toEqual('normal');
+                    expect(styles('#salary-table thead th').fontSize).toEqual('12px');
+                    expect(styles('#added-table thead th').fontSize).toEqual('12px');
+                    expect(Number.parseFloat(iFrameDocument.defaultView.getComputedStyle(addedType).width) <= 72).toBeTrue();
+                    expect(addedType.options[1].textContent).toEqual('Dep.');
+                    expect(addedType.title).toEqual('Dependants');
+                    expect(addedType.getAttribute('aria-label')).toEqual('Contribution type: Dependants');
+                    expect(addedTableWrapper.scrollWidth <= addedTableWrapper.clientWidth).toBeTrue();
+                    expect(iFrameDocument.defaultView.getComputedStyle(yearHeader.querySelector('.table-heading-mobile')).display).toEqual('inline');
+                    expect(iFrameDocument.defaultView.getComputedStyle(amountHeader.querySelector('.table-heading-mobile')).display).toEqual('inline');
                 } finally {
                     iframe.style.width = originalWidth;
                 }
@@ -786,6 +819,7 @@ export function registerTests(runner) {
 
                 await waitFor(() => iFrameDocument.querySelectorAll('#breakdown-table tbody tr').length > 0);
                 expect(iFrameDocument.defaultView.getComputedStyle(table).borderCollapse).toBe('separate');
+                expect(iFrameDocument.defaultView.getComputedStyle(table.tHead.rows[0].cells[0]).top).toEqual('auto');
 
                 const previousStyles = {
                     maxWidth: wrapper.style.maxWidth,
