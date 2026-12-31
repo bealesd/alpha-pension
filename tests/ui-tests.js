@@ -748,9 +748,33 @@ export function registerTests(runner) {
                 expect(sourceText.includes('Office for National Statistics')).toBeTrue();
                 expect(sourceText.includes('Civil Service Pensions')).toBeTrue();
                 expect(sourceText.includes('2019-07')).toBeTrue();
-                expect(sourceText.includes('2025-02')).toBeTrue();
+                expect(sourceText.includes('2026-01')).toBeTrue();
                 expect(sourceText.includes('Effective from: 2023-09-15')).toBeTrue();
+                expect(sources.filter(source => source.textContent.includes('Self uses unisex factors.')).length).toEqual(2);
                 expect(sourceText.includes('2016-04')).toBeFalse();
+            });
+
+            it("Identifies male Self factors in pre-2019 purchase sources", async () => {
+                await seedStateAndReload({
+                    ...BASE_STATE,
+                    addedRows: [
+                        { year: 2015, actuaryVersion: '2015-06', type: 'self', period: 'year', added: 100 },
+                        { year: 2016, actuaryVersion: '2016-04', type: 'self', period: 'year', added: 100 },
+                        { year: 2019, actuaryVersion: '2019-07', type: 'self', period: 'year', added: 100 }
+                    ]
+                });
+                const sources = [...iFrameDocument.querySelectorAll('#data-sources-list li')];
+                const maleSources = sources.filter(source => source.textContent.includes('Self uses male factors for all users; female factors are not used.'));
+                const unisexSources = sources.filter(source => source.textContent.includes('Self uses unisex factors.'));
+                expect(maleSources.length).toEqual(2);
+                expect(unisexSources.length).toEqual(1);
+                expect(maleSources.every(source => source.textContent.includes('periodical contribution factors'))).toBeTrue();
+                expect(unisexSources.every(source => source.textContent.includes('periodical contribution factors'))).toBeTrue();
+                removeAddedRow({ year: 2015, type: 'self', period: 'year' });
+                removeAddedRow({ year: 2016, type: 'self', period: 'year' });
+                const remainingSources = [...iFrameDocument.querySelectorAll('#data-sources-list li')];
+                expect(remainingSources.some(source => source.textContent.includes('Self uses male factors'))).toBeFalse();
+                expect(remainingSources.some(source => source.textContent.includes('Self uses unisex factors.'))).toBeTrue();
             });
 
             it("Future-dated salary rows show and clear the projection warning", async () => {

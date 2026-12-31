@@ -4,6 +4,7 @@ export const provenance = Object.freeze({
     reference: 'Table 4: P2APLS68 - Alpha Added Pension by Lump Sum factors for normal pension age of 68',
     vintage: '2019-07-22',
     effectiveFrom: '2019-04-01',
+    selfFactorBasis: 'unisex',
     sourceUrl: 'https://gadfactorguidancehub.co.uk/media/pdfs/Historic/CSPS_GB/CSPS_GB_CSPS_Additional_Pension_Guidance_CSOPS_22July2019.pdf'
 });
 

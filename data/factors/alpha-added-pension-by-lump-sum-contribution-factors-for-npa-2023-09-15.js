@@ -4,6 +4,7 @@ export const provenance = Object.freeze({
     reference: 'Alpha Added Pension by lump sum for normal pension age of 68. Worksheet: Added pension - x-717',
     vintage: '2026-01',
     effectiveFrom: '2023-09-15',
+    selfFactorBasis: 'unisex',
     sourceUrl: 'https://gadfactorguidancehub.co.uk/media/consolidated_factors/CSPS_GB/CS_GB_Consolidated_Factors_2026-01.xlsx'
 });
 

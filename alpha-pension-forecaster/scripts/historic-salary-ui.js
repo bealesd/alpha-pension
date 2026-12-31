@@ -669,7 +669,12 @@ class HistoricSalaryUI {
             const item = document.createElement('li');
             const description = document.createElement('span');
             const effectiveDate = source.effectiveFrom ? ` Effective from: ${source.effectiveFrom}.` : '';
-            description.textContent = `${source.publisher}: ${source.publication}. ${source.reference}. Data vintage: ${source.vintage}.${effectiveDate}`;
+            const selfFactorBasis = 'selfFactorBasis' in source && source.selfFactorBasis === 'male'
+                ? ' Self uses male factors for all users; female factors are not used.'
+                : 'selfFactorBasis' in source && source.selfFactorBasis === 'unisex'
+                    ? ' Self uses unisex factors.'
+                    : '';
+            description.textContent = `${source.publisher}: ${source.publication}. ${source.reference}. Data vintage: ${source.vintage}.${effectiveDate}${selfFactorBasis}`;
             item.appendChild(description);
 
             if (source.sourceUrl) {

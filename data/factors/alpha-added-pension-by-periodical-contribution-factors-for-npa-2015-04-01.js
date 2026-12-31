@@ -4,6 +4,7 @@ export const provenance = Object.freeze({
     reference: 'Table 8: P2APPC68, added pension periodical contribution factors for NPA 68',
     vintage: '2015-06-29',
     effectiveFrom: '2015-04-01',
+    selfFactorBasis: 'male',
     sourceUrl: 'https://gadfactorguidancehub.co.uk/media/pdfs/Historic/CSPS_GB/CSPS_GB_CSOPS_Added_Pension_Guidance_FINAL-29June15.pdf'
 });
 

@@ -38,6 +38,11 @@ for (const file of files) {
             }
         }
 
+        const periodicalPurchase = displayPath.startsWith('data/factors/alpha-added-pension-by-periodical-contribution-factors-for-npa-');
+        if ((periodicalPurchase || metadata.selfFactorBasis !== undefined) && !['male', 'unisex'].includes(metadata.selfFactorBasis)) {
+            errors.push(`${displayPath}: provenance.selfFactorBasis must be "male" or "unisex".`);
+        }
+
         if (metadata.sourceUrl !== undefined) {
             try {
                 const url = new URL(metadata.sourceUrl);
