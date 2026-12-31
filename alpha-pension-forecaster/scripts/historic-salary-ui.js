@@ -19,7 +19,7 @@ import {
 } from './constants.js';
 import { BreakdownTable } from './breakdown-table.js';
 import { DOM_CLASSES, DOM_IDS, cellInput, cloneRowTemplate, formatCurrency, inputById, setText, tableBody } from './dom.js';
-import { HistoricSalaryCalculator, isAddedPensionPeriod, isAddedPensionType } from './historic-salary-calculator.js';
+import { calculateAutoFillRows, getFirstFutureSchemeYear, HistoricSalaryCalculator, isAddedPensionPeriod, isAddedPensionType } from './historic-salary-calculator.js';
 import * as storage from './historic-salary-storage.js';
 import { dismissToast, showToast, updateFieldError } from '../../scripts/toast.js';
 import { FORECASTER_DATA_SOURCES, recommendedActuaryVersion } from './data-sources.js';
@@ -171,6 +171,8 @@ class HistoricSalaryUI {
     historyFlashElement = null;
     /** @type {number | undefined} */
     historyFlashTimer;
+    /** @type {'salary' | 'added'} */
+    autoFillTable = 'salary';
 
     constructor() {
         this.storageKey = new URLSearchParams(window.location.search).get('storageKey') || DEFAULT_STORAGE_KEY;
@@ -233,6 +235,13 @@ class HistoricSalaryUI {
 
         addSalaryRowButton?.addEventListener('click', event => this.handleAddSalaryRow(event));
         addAddedRowButton?.addEventListener('click', event => this.handleAddAddedRow(event));
+        document.getElementById('autofill-salary')?.addEventListener('click', () => this.openAutoFill('salary'));
+        document.getElementById('autofill-added')?.addEventListener('click', () => this.openAutoFill('added'));
+        document.getElementById('autofill-cancel')?.addEventListener('click', () => this.autoFillDialog().close());
+        const autoFillForm = /** @type {HTMLFormElement} */ (document.getElementById('autofill-form'));
+        autoFillForm.addEventListener('input', () => this.updateAutoFill());
+        autoFillForm.addEventListener('change', () => this.updateAutoFill());
+        autoFillForm.addEventListener('submit', event => this.generateAutoFill(event));
 
         for (const tableId of [DOM_IDS.salaryTable, DOM_IDS.addedTable]) {
             tableBody(tableId).addEventListener('input', event => {
@@ -378,6 +387,94 @@ class HistoricSalaryUI {
             },
             defaultSort: { index: 0, direction: 'asc' }
         });
+    }
+
+    autoFillDialog() {
+        return /** @type {HTMLDialogElement} */ (document.getElementById('autofill-dialog'));
+    }
+
+    /** @param {'salary' | 'added'} table */
+    openAutoFill(table) {
+        this.autoFillTable = table;
+        const salary = this.readSalaryRows().at(-1);
+        const added = this.readAddedRows().at(-1);
+        const dob = this.parseDob(inputById(DOM_IDS.dob).value);
+        const today = Temporal.Now.plainDateISO();
+        const startYear = getFirstFutureSchemeYear(today.year, today.month);
+        const endYear = inputById('autofill-end-year');
+        endYear.min = String(startYear);
+        let maxYear = Math.min(this.currentYear + 99, 2200);
+        if (table === 'added') {
+            const age76 = dob.add({ years: 76 });
+            const lastFactorYear = age76.month < 4 || (age76.month === 4 && age76.day === 1) ? age76.year - 1 : age76.year;
+            maxYear = Math.min(maxYear, lastFactorYear);
+        }
+        endYear.max = String(maxYear);
+        endYear.value = String(dob.year + ALPHA_NORMAL_PENSION_AGE);
+        inputById('autofill-amount').value = String(table === 'salary' ? salary?.salary ?? DEFAULT_SALARY : added?.added ?? DEFAULT_ADDED);
+        /** @type {HTMLSelectElement} */ (document.getElementById('autofill-type')).value = added?.type ?? ADDED_PENSION_TYPE.SELF;
+        /** @type {HTMLSelectElement} */ (document.getElementById('autofill-period')).value = added?.period ?? ADDED_PENSION_PERIOD.YEAR;
+        /** @type {HTMLSelectElement} */ (document.getElementById('autofill-growth')).value = 'cpi';
+        inputById('autofill-growth-value').value = '';
+        /** @type {HTMLElement} */ (document.getElementById('autofill-added-fields')).hidden = table !== 'added';
+        this.updateAutoFill();
+        this.autoFillDialog().showModal();
+    }
+
+    updateAutoFill() {
+        const mode = /** @type {HTMLSelectElement} */ (document.getElementById('autofill-growth')).value;
+        const growthInput = inputById('autofill-growth-value');
+        const custom = mode === 'percent' || mode === 'amount';
+        const period = this.autoFillTable === 'added' && /** @type {HTMLSelectElement} */ (document.getElementById('autofill-period')).value === 'month' ? 'month' : 'year';
+        /** @type {HTMLElement} */ (document.getElementById('autofill-amount-label')).textContent = `Starting amount (£ per ${period})`;
+        /** @type {HTMLElement} */ (document.getElementById('autofill-growth-value-field')).hidden = !custom;
+        /** @type {HTMLElement} */ (document.getElementById('autofill-growth-value-label')).textContent = mode === 'percent' ? 'Annual increase (%)' : `Annual increase (£ per ${period})`;
+        growthInput.disabled = !custom;
+        growthInput.required = custom;
+        growthInput.max = mode === 'percent' ? '50' : '';
+        const cpiOption = /** @type {HTMLOptionElement} */ (document.querySelector('#autofill-growth option[value="cpi"]'));
+        cpiOption.textContent = `CPI assumption (${inputById(DOM_IDS.cpi).value}%)`;
+        const form = /** @type {HTMLFormElement} */ (document.getElementById('autofill-form'));
+        const button = /** @type {HTMLButtonElement} */ (document.getElementById('autofill-generate'));
+        button.disabled = !form.checkValidity() || this.autoFillRows().length === 0;
+    }
+
+    autoFillRows() {
+        const endYear = Number(inputById('autofill-end-year').value);
+        const today = Temporal.Now.plainDateISO();
+        const startYear = getFirstFutureSchemeYear(today.year, today.month);
+        if (!Number.isInteger(endYear) || endYear < startYear || endYear > this.currentYear + 99 || endYear > 2200) return [];
+        const mode = /** @type {HTMLSelectElement} */ (document.getElementById('autofill-growth')).value;
+        const period = /** @type {HTMLSelectElement} */ (document.getElementById('autofill-period')).value;
+        const existingYears = this.autoFillTable === 'salary'
+            ? this.readSalaryRows().map(row => row.year)
+            : this.readAddedRows().filter(row => row.period === period).map(row => row.year);
+        return calculateAutoFillRows({
+            startYear,
+            endYear,
+            amount: Number(inputById('autofill-amount').value),
+            growth: mode === 'cpi' ? Number(inputById(DOM_IDS.cpi).value) : mode === 'flat' ? 0 : Number(inputById('autofill-growth-value').value),
+            growthMode: mode === 'amount' || mode === 'flat' ? 'amount' : 'percent',
+            existingYears
+        });
+    }
+
+    /** @param {Event} event */
+    generateAutoFill(event) {
+        event.preventDefault();
+        const form = /** @type {HTMLFormElement} */ (document.getElementById('autofill-form'));
+        if (!form.checkValidity()) return;
+        const rows = this.autoFillRows();
+        if (rows.length === 0) return;
+        const type = /** @type {HTMLSelectElement} */ (document.getElementById('autofill-type')).value;
+        const period = /** @type {HTMLSelectElement} */ (document.getElementById('autofill-period')).value;
+        for (const row of rows) {
+            if (this.autoFillTable === 'salary') this.addSalaryRow({ year: row.year, salary: row.amount });
+            else this.addAddedRow({ year: row.year, added: row.amount, type: /** @type {import('./types.js').AddedPensionType} */ (type), period: /** @type {'year' | 'month'} */ (period), actuaryVersion: recommendedActuaryVersion(row.year) ?? DEFAULT_ACTUARY_VERSION });
+        }
+        this.update();
+        this.scheduleHistory('Auto-fill future years', true);
+        this.autoFillDialog().close();
     }
 
     addTableSortingForSalary() {

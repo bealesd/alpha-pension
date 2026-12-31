@@ -75,6 +75,119 @@ export function registerTests(runner) {
             }
         });
 
+        describe("Auto-fill future years", () => {
+            it("Uses the CPI assumption or a custom percentage and disables generation when years are filled", async () => {
+                const now = new Date();
+                const firstFutureYear = now.getFullYear() + (now.getMonth() < 3 ? 0 : 1);
+                await seedStateAndReload({ ...BASE_STATE, salaryRows: [], settings: { ...BASE_STATE.settings, cpi: 5 } });
+                const open = () => {
+                    iFrameDocument.querySelector('#autofill-salary').click();
+                    const end = iFrameDocument.querySelector('#autofill-end-year');
+                    end.value = String(firstFutureYear + 1);
+                    dispatchInput(end);
+                    const amount = iFrameDocument.querySelector('#autofill-amount');
+                    amount.value = '1000';
+                    dispatchInput(amount);
+                };
+                const values = () => [...iFrameDocument.querySelectorAll('#salary-table tbody tr')].map(row => row.querySelector('.salary').value);
+                open();
+                expect(iFrameDocument.querySelector('#autofill-growth option[value="cpi"]').textContent).toEqual('CPI assumption (5%)');
+                iFrameDocument.querySelector('#autofill-generate').click();
+                expect(values()).toEqual(['1000', '1050']);
+                open();
+                expect(iFrameDocument.querySelector('#autofill-generate').disabled).toBeTrue();
+                iFrameDocument.querySelector('#autofill-cancel').click();
+                iFrameDocument.querySelector('#undo-btn').click();
+                open();
+                const growth = iFrameDocument.querySelector('#autofill-growth');
+                growth.value = 'percent';
+                growth.dispatchEvent(new iframeWindow.Event('change', { bubbles: true }));
+                expect(iFrameDocument.querySelector('#autofill-generate').disabled).toBeTrue();
+                const custom = iFrameDocument.querySelector('#autofill-growth-value');
+                custom.value = '10';
+                dispatchInput(custom);
+                iFrameDocument.querySelector('#autofill-generate').click();
+                expect(values()).toEqual(['1000', '1100']);
+            });
+
+            it("Fills salary gaps with fixed growth and undoes the batch together", async () => {
+                const now = new Date();
+                const firstFutureYear = now.getFullYear() + (now.getMonth() < 3 ? 0 : 1);
+                await seedStateAndReload({
+                    ...BASE_STATE,
+                    salaryRows: [{ year: firstFutureYear + 1, salary: 777 }]
+                });
+                iFrameDocument.querySelector('#autofill-salary').click();
+                expect(iFrameDocument.querySelector('#autofill-dialog').open).toBeTrue();
+                expect(iFrameDocument.querySelector('#autofill-end-year').value).toEqual('2048');
+                const end = iFrameDocument.querySelector('#autofill-end-year');
+                end.value = String(firstFutureYear + 2);
+                dispatchInput(end);
+                const amount = iFrameDocument.querySelector('#autofill-amount');
+                amount.value = '1000';
+                dispatchInput(amount);
+                const growth = iFrameDocument.querySelector('#autofill-growth');
+                growth.value = 'amount';
+                growth.dispatchEvent(new iframeWindow.Event('change', { bubbles: true }));
+                const increase = iFrameDocument.querySelector('#autofill-growth-value');
+                increase.value = '100';
+                dispatchInput(increase);
+                iFrameDocument.querySelector('#autofill-generate').click();
+                const salaryRows = () => [...iFrameDocument.querySelectorAll('#salary-table tbody tr')].map(row => [row.querySelector('.year').value, row.querySelector('.salary').value]);
+                expect(salaryRows()).toEqual([[String(firstFutureYear + 1), '777'], [String(firstFutureYear), '1000'], [String(firstFutureYear + 2), '1200']]);
+                iFrameDocument.querySelector('#undo-btn').click();
+                expect(salaryRows()).toEqual([[String(firstFutureYear + 1), '777']]);
+                iFrameDocument.querySelector('#redo-btn').click();
+                expect(salaryRows()).toEqual([[String(firstFutureYear), '1000'], [String(firstFutureYear + 1), '777'], [String(firstFutureYear + 2), '1200']]);
+            });
+
+            it("Only skips added-pension rows with the same year and period", async () => {
+                const now = new Date();
+                const firstFutureYear = now.getFullYear() + (now.getMonth() < 3 ? 0 : 1);
+                await seedStateAndReload({
+                    ...BASE_STATE,
+                    addedRows: [
+                        { year: firstFutureYear, actuaryVersion: '2025-02', type: 'self', period: 'month', added: 10 },
+                        { year: firstFutureYear + 1, actuaryVersion: '2025-02', type: 'self', period: 'year', added: 20 }
+                    ]
+                });
+                iFrameDocument.querySelector('#autofill-added').click();
+                const end = iFrameDocument.querySelector('#autofill-end-year');
+                end.value = String(firstFutureYear + 1);
+                dispatchInput(end);
+                const period = iFrameDocument.querySelector('#autofill-period');
+                period.value = 'month';
+                period.dispatchEvent(new iframeWindow.Event('change', { bubbles: true }));
+                expect(iFrameDocument.querySelector('#autofill-amount-label').textContent).toEqual('Starting amount (£ per month)');
+                const amount = iFrameDocument.querySelector('#autofill-amount');
+                amount.value = '100';
+                dispatchInput(amount);
+                const growth = iFrameDocument.querySelector('#autofill-growth');
+                growth.value = 'amount';
+                growth.dispatchEvent(new iframeWindow.Event('change', { bubbles: true }));
+                expect(iFrameDocument.querySelector('#autofill-growth-value-label').textContent).toEqual('Annual increase (£ per month)');
+                growth.value = 'flat';
+                growth.dispatchEvent(new iframeWindow.Event('change', { bubbles: true }));
+                expect(iFrameDocument.querySelector('#autofill-generate').disabled).toBeFalse();
+                iFrameDocument.querySelector('#autofill-generate').click();
+                const rows = [...iFrameDocument.querySelectorAll('#added-table tbody tr')];
+                expect(rows.length).toEqual(3);
+                expect(rows[2].querySelector('.year').value).toEqual(String(firstFutureYear + 1));
+                expect(rows[2].querySelector('.period').value).toEqual('month');
+                expect(rows[2].querySelector('.added').value).toEqual('100');
+                iFrameDocument.querySelector('#autofill-added').click();
+                const nextEnd = iFrameDocument.querySelector('#autofill-end-year');
+                nextEnd.value = String(firstFutureYear + 1);
+                dispatchInput(nextEnd);
+                const nextPeriod = iFrameDocument.querySelector('#autofill-period');
+                nextPeriod.value = 'month';
+                nextPeriod.dispatchEvent(new iframeWindow.Event('change', { bubbles: true }));
+                expect(iFrameDocument.querySelector('#autofill-generate').disabled).toBeTrue();
+                iFrameDocument.querySelector('#autofill-cancel').click();
+                expect(iFrameDocument.querySelector('#autofill-added').disabled).toBeFalse();
+            });
+        });
+
         describe("Salary history", () => {
             it("Undo and redo row additions immediately", async () => {
                 await seedStateAndReload(BASE_STATE);
@@ -713,8 +826,8 @@ export function registerTests(runner) {
                 const amountHeader = iFrameDocument.querySelector('#added-table thead th:nth-child(5)');
                 expect(iFrameDocument.defaultView.getComputedStyle(yearHeader.querySelector('.table-heading-full')).display).toEqual('inline');
                 expect(iFrameDocument.defaultView.getComputedStyle(amountHeader.querySelector('.table-heading-full')).display).toEqual('inline');
-                iframe.style.width = '570px';
-                await waitFor(() => iFrameDocument.defaultView.innerWidth <= 570);
+                iframe.style.width = '560px';
+                await waitFor(() => iFrameDocument.defaultView.matchMedia('(max-width: 570px)').matches);
                 await waitFor(() => iFrameDocument.querySelector('#added-table .type').options[1].textContent === 'Dep.');
                 expect(iFrameDocument.defaultView.getComputedStyle(yearHeader.querySelector('.table-heading-full')).display).toEqual('none');
                 expect(iFrameDocument.defaultView.getComputedStyle(yearHeader.querySelector('.table-heading-mobile')).display).toEqual('inline');
@@ -731,7 +844,7 @@ export function registerTests(runner) {
                     expect(styles('#breakdown-table tbody .sticky-age').position).toEqual('sticky');
                     expect(styles('#breakdown-table tbody .sticky-salary').position).toEqual('static');
                     expect(styles('#breakdown-table tbody .sticky-cpi').position).toEqual('static');
-                    expect(styles('#breakdown-table tbody .sticky-age').borderRightWidth).toEqual('1px');
+                    expect(styles('#breakdown-table tbody .sticky-age').borderRightWidth).toEqual(renderedBorderWidth(1));
                     expect(styles('#breakdown-table tbody .sticky-cpi').borderRightWidth).toEqual('0px');
                     expect(styles('#breakdown-table thead th.sticky-salary').position).toEqual('sticky');
                     expect(styles('#breakdown-table thead th.sticky-salary').left).toEqual('auto');
@@ -1338,8 +1451,18 @@ function stickyBreakdownClasses() {
     return ['sticky-year', 'sticky-age', 'sticky-salary', 'sticky-cpi'];
 }
 
+function renderedBorderWidth(width) {
+    const element = iFrameDocument.createElement('div');
+    element.style.borderTop = `${width}px solid`;
+    iFrameDocument.body.appendChild(element);
+    const result = iFrameDocument.defaultView.getComputedStyle(element).borderTopWidth;
+    element.remove();
+    return result;
+}
+
 function assertStickyBreakdownHeaders() {
     const stickyClasses = stickyBreakdownClasses();
+    const expectedBorderWidth = renderedBorderWidth(3);
     const stickyHeaders = stickyClasses.map(className => {
         const header = /** @type {HTMLElement} */ (
             iFrameDocument.querySelector(`#breakdown-table thead th.${className}`)
@@ -1353,7 +1476,7 @@ function assertStickyBreakdownHeaders() {
         const rect = header.getBoundingClientRect();
         const styles = iFrameDocument.defaultView.getComputedStyle(header);
 
-        if (styles.borderTopWidth !== '3px'
+        if (styles.borderTopWidth !== expectedBorderWidth
             || styles.borderTopColor !== 'rgb(148, 163, 184)'
             || styles.backgroundColor === 'transparent'
             || styles.backgroundColor === 'rgba(0, 0, 0, 0)') {
@@ -1413,6 +1536,7 @@ function assertStickyBreakdownCells() {
 function assertDistinctCategoryHeaderBorders() {
     const seenCategoryColors = new Set();
     const categoryGroups = ['sp', 'spPresent', 'apTotal', 'apPresent', 'apSelf', 'apDependants', 'total'];
+    const expectedBorderWidth = renderedBorderWidth(3);
 
     for (const group of categoryGroups) {
         const headers = Array.from(iFrameDocument.querySelectorAll(`#breakdown-table thead th.${group}`));
@@ -1421,7 +1545,7 @@ function assertDistinctCategoryHeaderBorders() {
             if (/** @type {HTMLElement} */ (header).hidden) continue;
 
             const styles = iFrameDocument.defaultView.getComputedStyle(header);
-            if (styles.borderTopWidth !== '3px'
+            if (styles.borderTopWidth !== expectedBorderWidth
                 || styles.borderTopColor === 'rgb(148, 163, 184)'
                 || styles.borderTopColor === 'rgba(0, 0, 0, 0)') {
                 throw new Error(`Scrolling ${group} header: border=${styles.borderTop}`);

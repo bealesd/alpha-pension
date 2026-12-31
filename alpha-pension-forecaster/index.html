@@ -126,7 +126,7 @@
 
         <section class="section section-salary">
             <div class="section-heading">
-                <h2>Salary history</h2>
+                <h2>Salary Contributions</h2>
             </div>
 
             <div class="table-wrapper compact-table-wrapper">
@@ -146,6 +146,7 @@
             </div>
 
             <button id="add-salary-row" class="button">Add year</button>
+            <button type="button" id="autofill-salary" class="button">Auto-fill future years</button>
         </section>
 
         <section class="section section-added-pension">
@@ -177,6 +178,7 @@
             </div>
 
             <button id="add-added-row" class="button">Add contribution</button>
+            <button type="button" id="autofill-added" class="button">Auto-fill future years</button>
         </section>
 
         <section class="summary">
@@ -237,6 +239,49 @@
             </div>
         </section>
     </div>
+
+    <dialog id="autofill-dialog" class="autofill-dialog" aria-labelledby="autofill-title">
+        <form id="autofill-form">
+            <h2 id="autofill-title">Auto-fill future years</h2>
+            <div class="autofill-fields">
+                <div class="field">
+                    <label for="autofill-end-year">Project up to year (Apr)</label>
+                    <input id="autofill-end-year" type="number" step="1" required>
+                </div>
+                <div class="field">
+                    <label id="autofill-amount-label" for="autofill-amount">Starting amount (£ per year)</label>
+                    <input id="autofill-amount" type="number" min="0" step="1" required>
+                </div>
+                <div id="autofill-added-fields" class="autofill-fields" hidden>
+                    <div class="field">
+                        <label for="autofill-type">Type</label>
+                        <select id="autofill-type"><option value="self">Self</option><option value="dependants">Dependants</option></select>
+                    </div>
+                    <div class="field">
+                        <label for="autofill-period">Amount per</label>
+                        <select id="autofill-period"><option value="year">Year</option><option value="month">Month</option></select>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="autofill-growth">Annual growth</label>
+                    <select id="autofill-growth">
+                        <option value="cpi">CPI assumption</option>
+                        <option value="percent">Custom percentage</option>
+                        <option value="flat">Remain flat</option>
+                        <option value="amount">Fixed increase</option>
+                    </select>
+                </div>
+                <div id="autofill-growth-value-field" class="field" hidden>
+                    <label id="autofill-growth-value-label" for="autofill-growth-value">Growth</label>
+                    <input id="autofill-growth-value" type="number" min="0" step="any" disabled>
+                </div>
+            </div>
+            <div class="autofill-actions">
+                <button type="button" id="autofill-cancel" class="secondary-link">Cancel</button>
+                <button type="submit" id="autofill-generate">Generate rows</button>
+            </div>
+        </form>
+    </dialog>
 
     <template id="salary-row">
         <tr>

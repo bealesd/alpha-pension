@@ -65,6 +65,25 @@ function sumOf(values) {
     return values.reduce((sum, value) => sum + value, 0);
 }
 
+/** @param {number} year @param {number} month */
+export function getFirstFutureSchemeYear(year, month) {
+    return month < 4 ? year : year + 1;
+}
+
+/**
+ * @param {{startYear: number, endYear: number, amount: number, growth: number, growthMode: 'percent' | 'amount', existingYears: number[]}} options
+ * @returns {{year: number, amount: number}[]}
+ */
+export function calculateAutoFillRows({ startYear, endYear, amount, growth, growthMode, existingYears }) {
+    const existing = new Set(existingYears);
+    const rows = [];
+    for (let year = startYear; year <= endYear; year++) {
+        if (!existing.has(year)) rows.push({ year, amount: Math.round(amount) });
+        amount = growthMode === 'percent' ? amount * (1 + growth / 100) : amount + growth;
+    }
+    return rows;
+}
+
 /**
  * @typedef {Object} HistoricSalaryResult
  * @property {BreakdownDisplayRow[]} rows Every year with its ledgers, in year order.

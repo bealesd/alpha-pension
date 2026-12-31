@@ -3,6 +3,7 @@ import { RegularPension } from "../quick-pension-forecast/scripts/regular-pensio
 import { AddedPension } from "../scripts/added-pension.js";
 import { MemberTimeline } from "../scripts/member-timeline.js";
 import { EmployeeContributions } from "../alpha-pension-forecaster/scripts/employee-contributions.js";
+import { calculateAutoFillRows, getFirstFutureSchemeYear } from "../alpha-pension-forecaster/scripts/historic-salary-calculator.js";
 
 /**
  * @typedef {Object} AddedPensionRow
@@ -67,6 +68,22 @@ function stubTotalPensionParts(spy, sut, { accrued = 0, regular = 0, added = 0, 
  */
 export function registerTests(runner) {
     const { it, describe, expect, spy } = runner;
+
+    describe("Auto-fill growth", () => {
+        it("Starts with the next future April, including before the scheme year begins", () => {
+            expect(getFirstFutureSchemeYear(2026, 3)).toBe(2026);
+            expect(getFirstFutureSchemeYear(2026, 4)).toBe(2027);
+        });
+        it("Compounds growth through skipped years without rounding intermediate values", () => {
+            const rows = calculateAutoFillRows({ startYear: 2027, endYear: 2029, amount: 1000, growth: 5, growthMode: 'percent', existingYears: [2028] });
+            expect(rows).toEqual([{ year: 2027, amount: 1000 }, { year: 2029, amount: 1103 }]);
+        });
+
+        it("Applies a fixed increase once per year", () => {
+            const rows = calculateAutoFillRows({ startYear: 2027, endYear: 2029, amount: 1000, growth: 100, growthMode: 'amount', existingYears: [] });
+            expect(rows).toEqual([{ year: 2027, amount: 1000 }, { year: 2028, amount: 1100 }, { year: 2029, amount: 1200 }]);
+        });
+    });
 
     describe("EmployeeContributions.calculateCost", () => {
         it("Warns once per unsupported year while using fallback rates", () => {
