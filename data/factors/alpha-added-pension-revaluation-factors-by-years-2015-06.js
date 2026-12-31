@@ -1,8 +1,8 @@
 export const provenance = Object.freeze({
     publisher: "Government Actuary's Department",
-    publication: 'CSPS GB CSOPS Added Pension Guidance (29 June 2015)',
+    publication: 'Civil Service and Others Pension Scheme (CSOPS). Factors for Added Pension for alpha members',
     reference: 'Table 9: Added pension revaluation factors',
-    vintage: '2015-06',
+    vintage: '2015-06-29',
     effectiveFrom: '2015-04-01',
     sourceUrl: 'https://gadfactorguidancehub.co.uk/media/pdfs/Historic/CSPS_GB/CSPS_GB_CSOPS_Added_Pension_Guidance_FINAL-29June15.pdf'
 });
