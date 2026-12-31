@@ -91,6 +91,22 @@ export function registerTests(runner) {
             }
         });
 
+        it("Legacy historic salary URL redirects to Alpha Pension Forecaster", async () => {
+            const legacyFrame = document.createElement('iframe');
+            legacyFrame.hidden = true;
+            const loaded = waitForIframeLoad(legacyFrame);
+            legacyFrame.src = '../historic-salary/index.html';
+            document.body.appendChild(legacyFrame);
+
+            try {
+                await loaded;
+                await waitFor(() => new URL(legacyFrame.contentWindow.location.href).pathname.endsWith('/alpha-pension-forecaster/'));
+                expect(legacyFrame.contentDocument.title).toEqual('Alpha Pension Forecaster');
+            } finally {
+                legacyFrame.remove();
+            }
+        });
+
         describe("Salary history", () => {
             it("Undo and redo row additions immediately", async () => {
                 await seedStateAndReload(BASE_STATE);
@@ -1067,7 +1083,7 @@ async function loadHistoricSalaryIframe() {
     iframe.dataset.storageKey = storageKey;
 
     const iframeLoaded = waitForIframeLoad(iframe);
-    iframe.src = `../historic-salary/index.html?storageKey=${encodeURIComponent(storageKey)}`;
+    iframe.src = `../alpha-pension-forecaster/index.html?storageKey=${encodeURIComponent(storageKey)}`;
     document.body.appendChild(iframe);
 
     await iframeLoaded;

@@ -2,7 +2,7 @@ import { TotalPension } from "../quick-pension-forecast/scripts/pension-forecast
 import { RegularPension } from "../quick-pension-forecast/scripts/regular-pension.js";
 import { AddedPension } from "../scripts/added-pension.js";
 import { MemberTimeline } from "../scripts/member-timeline.js";
-import { EmployeeContributions } from "../historic-salary/scripts/employee-contributions.js";
+import { EmployeeContributions } from "../alpha-pension-forecaster/scripts/employee-contributions.js";
 
 /**
  * @typedef {Object} AddedPensionRow
