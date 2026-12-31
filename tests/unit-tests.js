@@ -1,5 +1,5 @@
-import { TotalPension } from "../pension-forecast/scripts/pension-forecast.js";
-import { RegularPension } from "../pension-forecast/scripts/regular-pension.js";
+import { TotalPension } from "../quick-pension-forecast/scripts/pension-forecast.js";
+import { RegularPension } from "../quick-pension-forecast/scripts/regular-pension.js";
 import { AddedPension } from "../scripts/added-pension.js";
 import { MemberTimeline } from "../scripts/member-timeline.js";
 import { EmployeeContributions } from "../historic-salary/scripts/employee-contributions.js";

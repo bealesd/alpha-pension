@@ -75,6 +75,22 @@ export function registerTests(runner) {
             }
         });
 
+        it("Legacy pension forecast URL redirects to Quick Alpha Pension Forecast", async () => {
+            const legacyFrame = document.createElement('iframe');
+            legacyFrame.hidden = true;
+            const loaded = waitForIframeLoad(legacyFrame);
+            legacyFrame.src = '../pension-forecast/index.html';
+            document.body.appendChild(legacyFrame);
+
+            try {
+                await loaded;
+                await waitFor(() => new URL(legacyFrame.contentWindow.location.href).pathname.endsWith('/quick-pension-forecast/'));
+                expect(legacyFrame.contentDocument.title).toEqual('Quick Alpha Pension Forecast');
+            } finally {
+                legacyFrame.remove();
+            }
+        });
+
         describe("Salary history", () => {
             it("Undo and redo row additions immediately", async () => {
                 await seedStateAndReload(BASE_STATE);
@@ -407,7 +423,7 @@ export function registerTests(runner) {
 
                 const forecastFrame = document.createElement('iframe');
                 const loaded = waitForIframeLoad(forecastFrame);
-                forecastFrame.src = '../pension-forecast/index.html';
+                forecastFrame.src = '../quick-pension-forecast/index.html';
                 document.body.appendChild(forecastFrame);
 
                 try {

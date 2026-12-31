@@ -1,15 +1,16 @@
-const CACHE_NAME = 'alpha-calc-v1.2';
+const CACHE_NAME = 'alpha-calc-v1.3';
 const assets = [
     './',
+    './quick-pension-forecast/index.html',
+    './quick-pension-forecast/index.css',
     './pension-forecast/index.html',
-    './pension-forecast/index.css',
     './scripts/added-pension.js',
     './scripts/alpha-added-pension-by-periodical-contribution-factors-for-npa.js',
     './scripts/alpha-added-pension-revaluation-factors-by-years.js',
     './scripts/early-payment-reduction-factors-for-npa.js',
-    './pension-forecast/scripts/pension-forecast-ui.js',
-    './pension-forecast/scripts/regular-pension.js',
-    './pension-forecast/scripts/pension-forecast.js',
+    './quick-pension-forecast/scripts/pension-forecast-ui.js',
+    './quick-pension-forecast/scripts/regular-pension.js',
+    './quick-pension-forecast/scripts/pension-forecast.js',
     "./assets/images/logo-48x48.png",
     "./assets/images/logo-72x72.png",
     "./assets/images/logo-96x96.png",
