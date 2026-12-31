@@ -22,6 +22,7 @@ import { DOM_CLASSES, DOM_IDS, cellInput, cloneRowTemplate, formatCurrency, inpu
 import { HistoricSalaryCalculator, isAddedPensionPeriod, isAddedPensionType } from './historic-salary-calculator.js';
 import * as storage from './historic-salary-storage.js';
 import { dismissToast, showToast, updateFieldError } from '../../scripts/toast.js';
+import { FORECASTER_DATA_SOURCES, recommendedActuaryVersion } from './data-sources.js';
 
 /** Values filled in from the calculator state by `data-bind` attributes in the HTML. */
 const DOM_BINDINGS = Object.freeze({
@@ -36,6 +37,9 @@ const SAVE_ERROR_TOAST_ID = 'settings-save-error';
 const HISTORY_LIMIT = 25;
 const HISTORY_DEBOUNCE_MS = 500;
 const HISTORY_TOAST_ID = 'history';
+const factorDateFormatter = new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'UTC'
+});
 
 /** @typedef {{state: string, label: string, focusTarget?: string}} HistoryEntry */
 
@@ -217,6 +221,15 @@ class HistoricSalaryUI {
         const dobInput = inputById(DOM_IDS.dob);
         const cpiInput = inputById(DOM_IDS.cpi);
         const themeToggle = document.getElementById(DOM_IDS.themeToggle);
+        const autoSelectActuary = inputById(DOM_IDS.autoSelectActuary);
+
+        autoSelectActuary.addEventListener('change', () => {
+            if (autoSelectActuary.checked) {
+                tableRows(DOM_IDS.addedTable).forEach(row => this.recommendActuaryForRow(row));
+            }
+            this.update();
+            this.scheduleHistory('Auto-select actuary version', true);
+        });
 
         addSalaryRowButton?.addEventListener('click', event => this.handleAddSalaryRow(event));
         addAddedRowButton?.addEventListener('click', event => this.handleAddAddedRow(event));
@@ -226,12 +239,21 @@ class HistoricSalaryUI {
                 if (event.target instanceof HTMLInputElement) {
                     if (event.target.hasAttribute('data-step')) event.target.step = '1';
                     updateFieldError(event.target);
+                    if (tableId === DOM_IDS.addedTable && event.target.classList.contains(DOM_CLASSES.year) && autoSelectActuary.checked) {
+                        const row = event.target.closest('tr');
+                        if (row) this.recommendActuaryForRow(row);
+                    }
                 }
                 this.update();
                 this.scheduleHistory(this.getHistoryLabel(event.target), false, this.getHistoryFocusTarget(event.target));
             });
             tableBody(tableId).addEventListener('change', event => {
                 if (event.target instanceof HTMLSelectElement) updateFieldError(event.target);
+                if (tableId === DOM_IDS.addedTable && event.target instanceof HTMLSelectElement && event.target.classList.contains(DOM_CLASSES.actuaryVersion)) {
+                    const row = event.target.closest('tr');
+                    const recommended = row && recommendedActuaryVersion(Number(cellInput(row, DOM_CLASSES.year).value));
+                    if (recommended && event.target.value !== recommended) autoSelectActuary.checked = false;
+                }
                 if (event.target instanceof HTMLSelectElement && event.target.classList.contains(DOM_CLASSES.type)) {
                     this.updateAddedTypeLabel(event.target);
                 }
@@ -329,7 +351,8 @@ class HistoricSalaryUI {
     /** @param {Event} event */
     handleAddAddedRow(event) {
         event.preventDefault();
-        this.addAddedRow(this.getNextAddedRowDefaults());
+        const defaults = this.getNextAddedRowDefaults();
+        this.addAddedRow({ ...defaults, actuaryVersion: recommendedActuaryVersion(defaults.year) ?? defaults.actuaryVersion });
         this.update();
         this.scheduleHistory('Add contribution', true);
     }
@@ -388,7 +411,16 @@ class HistoricSalaryUI {
         const type = isAddedPensionType(data.type) ? data.type : ADDED_PENSION_TYPE.DEPENDANTS;
         const period = isAddedPensionPeriod(data.period) ? data.period : ADDED_PENSION_PERIOD.YEAR;
 
-        cellInput(tr, DOM_CLASSES.actuaryVersion).value = data.actuaryVersion || DEFAULT_ACTUARY_VERSION;
+        const actuarySelect = cellInput(tr, DOM_CLASSES.actuaryVersion);
+        if (actuarySelect instanceof HTMLSelectElement) {
+            for (const option of actuarySelect.options) {
+                const source = FORECASTER_DATA_SOURCES.addedPensionByActuaryVersion[option.value]?.[0];
+                if (source?.effectiveFrom) {
+                    option.textContent = factorDateFormatter.format(new Date(`${source.effectiveFrom}T00:00:00Z`));
+                }
+            }
+        }
+        actuarySelect.value = data.actuaryVersion || DEFAULT_ACTUARY_VERSION;
         cellInput(tr, DOM_CLASSES.year).value = String(data.year ?? this.currentYear);
         const typeSelect = cellInput(tr, DOM_CLASSES.type);
         typeSelect.value = type;
@@ -397,6 +429,12 @@ class HistoricSalaryUI {
         cellInput(tr, DOM_CLASSES.added).value = String(data.added ?? 0);
 
         tableBody(DOM_IDS.addedTable).appendChild(tr);
+    }
+
+    /** @param {Element} row */
+    recommendActuaryForRow(row) {
+        const recommended = recommendedActuaryVersion(Number(cellInput(row, DOM_CLASSES.year).value));
+        if (recommended) cellInput(row, DOM_CLASSES.actuaryVersion).value = recommended;
     }
 
     updateAddedTypeLabels() {
@@ -501,6 +539,38 @@ class HistoricSalaryUI {
         setText('years-until-npa', String(Math.max(0, ALPHA_NORMAL_PENSION_AGE - currentAge)));
     }
 
+    /** @param {AddedRow[]} addedRows */
+    renderDataSources(addedRows) {
+        const list = document.getElementById('data-sources-list');
+        if (!list) return;
+
+        const versionsInUse = new Set(addedRows.map(row => row.actuaryVersion));
+        const factorSources = [...versionsInUse].flatMap(version =>
+            FORECASTER_DATA_SOURCES.addedPensionByActuaryVersion[version] ?? []
+        );
+        const sources = [...FORECASTER_DATA_SOURCES.common, ...factorSources];
+
+        list.replaceChildren();
+        for (const source of sources) {
+            const item = document.createElement('li');
+            const description = document.createElement('span');
+            const effectiveDate = source.effectiveFrom ? ` Effective from: ${source.effectiveFrom}.` : '';
+            description.textContent = `${source.publisher}: ${source.publication}. ${source.reference}. Data vintage: ${source.vintage}.${effectiveDate}`;
+            item.appendChild(description);
+
+            if (source.sourceUrl) {
+                const link = document.createElement('a');
+                link.href = source.sourceUrl;
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+                link.textContent = ' Source';
+                item.appendChild(link);
+            }
+
+            list.appendChild(item);
+        }
+    }
+
     /**
      * Works out the breakdown and totals, then renders them and saves the state.
      */
@@ -523,8 +593,9 @@ class HistoricSalaryUI {
 
         renderSummaryCards(result.totals);
         this.breakdownTable.render(result.rows);
+        this.renderDataSources(addedRows);
 
-        const saveResult = storage.saveState(this.storageKey, storage.createState(salaryRows, addedRows, settings));
+        const saveResult = storage.saveState(this.storageKey, storage.createState(salaryRows, addedRows, settings, inputById(DOM_IDS.autoSelectActuary).checked));
         if (!saveResult.ok) {
             console.warn(saveResult.message);
             showToast(SAVE_ERROR_TOAST, 'error', SAVE_ERROR_TOAST_ID);
@@ -537,7 +608,8 @@ class HistoricSalaryUI {
         return JSON.stringify(storage.createState(
             this.readSalaryRows(),
             this.readAddedRows(),
-            this.getSettings()
+            this.getSettings(),
+            inputById(DOM_IDS.autoSelectActuary).checked
         ));
     }
 
@@ -764,6 +836,9 @@ class HistoricSalaryUI {
 
         const cpiInput = inputById(DOM_IDS.cpi);
         cpiInput.value = String(state.settings.cpi ?? Number(cpiInput.value));
+
+        inputById(DOM_IDS.autoSelectActuary).checked = state.autoSelectActuaryVersion
+            ?? state.addedRows.every(row => row.actuaryVersion === recommendedActuaryVersion(row.year));
 
         tableBody(DOM_IDS.salaryTable).innerHTML = '';
         state.salaryRows.forEach(row => this.addSalaryRow(row));

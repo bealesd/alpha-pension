@@ -14,6 +14,7 @@ export const DOM_IDS = Object.freeze({
 
     addSalaryRowButton: 'add-salary-row',
     addAddedRowButton: 'add-added-row',
+    autoSelectActuary: 'auto-select-actuary',
 
     totalSalary: 'total-salary',
     totalAdded: 'total-added',

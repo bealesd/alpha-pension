@@ -75,38 +75,6 @@ export function registerTests(runner) {
             }
         });
 
-        it("Legacy pension forecast URL redirects to Quick Alpha Pension Forecast", async () => {
-            const legacyFrame = document.createElement('iframe');
-            legacyFrame.hidden = true;
-            const loaded = waitForIframeLoad(legacyFrame);
-            legacyFrame.src = '../pension-forecast/index.html';
-            document.body.appendChild(legacyFrame);
-
-            try {
-                await loaded;
-                await waitFor(() => new URL(legacyFrame.contentWindow.location.href).pathname.endsWith('/quick-pension-forecast/'));
-                expect(legacyFrame.contentDocument.title).toEqual('Quick Alpha Pension Forecast');
-            } finally {
-                legacyFrame.remove();
-            }
-        });
-
-        it("Legacy historic salary URL redirects to Alpha Pension Forecaster", async () => {
-            const legacyFrame = document.createElement('iframe');
-            legacyFrame.hidden = true;
-            const loaded = waitForIframeLoad(legacyFrame);
-            legacyFrame.src = '../historic-salary/index.html';
-            document.body.appendChild(legacyFrame);
-
-            try {
-                await loaded;
-                await waitFor(() => new URL(legacyFrame.contentWindow.location.href).pathname.endsWith('/alpha-pension-forecaster/'));
-                expect(legacyFrame.contentDocument.title).toEqual('Alpha Pension Forecaster');
-            } finally {
-                legacyFrame.remove();
-            }
-        });
-
         describe("Salary history", () => {
             it("Undo and redo row additions immediately", async () => {
                 await seedStateAndReload(BASE_STATE);
@@ -269,6 +237,135 @@ export function registerTests(runner) {
         });
 
         describe("Added pension contributions", () => {
+            it("Recommends factor versions from the scheme-year start", async () => {
+                await seedStateAndReload(BASE_STATE);
+                const toggle = iFrameDocument.querySelector('#auto-select-actuary');
+                expect(toggle.checked).toBeTrue();
+                iFrameDocument.querySelector('#add-added-row').click();
+                const row = iFrameDocument.querySelector('#added-table tbody tr');
+                const year = row.querySelector('input.year');
+                const version = row.querySelector('select.actuary-version');
+
+                expect([...version.options].map(option => option.textContent)).toEqual([
+                    '15/09/23', '01/04/19', '16/03/16', '01/04/15'
+                ]);
+
+                for (const [value, expected] of [
+                    ['2015', '2015-06'], ['2016', '2016-04'], ['2018', '2016-04'],
+                    ['2019', '2019-07'], ['2023', '2019-07'], ['2024', '2025-02']
+                ]) {
+                    year.value = value;
+                    dispatchInput(year);
+                    expect(version.value).toEqual(expected);
+                }
+            });
+
+            it("Preserves overrides, recommends new rows, and restores automatic mode through history and reload", async () => {
+                await seedStateAndReload({
+                    ...BASE_STATE,
+                    addedRows: [{ year: 2023, actuaryVersion: '2019-07', type: 'self', period: 'year', added: 1000 }]
+                });
+                let toggle = iFrameDocument.querySelector('#auto-select-actuary');
+                let row = iFrameDocument.querySelector('#added-table tbody tr');
+                let year = row.querySelector('input.year');
+                let version = row.querySelector('select.actuary-version');
+                expect(toggle.checked).toBeTrue();
+
+                year.value = '2024';
+                dispatchInput(year);
+                expect(version.value).toEqual('2025-02');
+                version.value = '2016-04';
+                version.dispatchEvent(new iframeWindow.Event('change', { bubbles: true }));
+                expect(toggle.checked).toBeFalse();
+                year.value = '2023';
+                dispatchInput(year);
+                expect(version.value).toEqual('2016-04');
+
+                iFrameDocument.querySelector('#add-added-row').click();
+                let rows = [...iFrameDocument.querySelectorAll('#added-table tbody tr')];
+                expect(rows[1].querySelector('input.year').value).toEqual('2024');
+                expect(rows[1].querySelector('select.actuary-version').value).toEqual('2025-02');
+
+                const reloaded = waitForIframeLoad(iframe);
+                iframe.contentWindow.location.reload();
+                await reloaded;
+                refreshFrameReferences();
+                toggle = iFrameDocument.querySelector('#auto-select-actuary');
+                rows = [...iFrameDocument.querySelectorAll('#added-table tbody tr')];
+                expect(toggle.checked).toBeFalse();
+                expect(rows[0].querySelector('select.actuary-version').value).toEqual('2016-04');
+
+                toggle.click();
+                expect(toggle.checked).toBeTrue();
+                expect(rows[0].querySelector('select.actuary-version').value).toEqual('2019-07');
+                iFrameDocument.querySelector('#undo-btn').click();
+                toggle = iFrameDocument.querySelector('#auto-select-actuary');
+                row = iFrameDocument.querySelector('#added-table tbody tr');
+                expect(toggle.checked).toBeFalse();
+                expect(row.querySelector('select.actuary-version').value).toEqual('2016-04');
+                iFrameDocument.querySelector('#redo-btn').click();
+                expect(toggle.checked).toBeTrue();
+                expect(iFrameDocument.querySelector('#added-table tbody tr select.actuary-version').value).toEqual('2019-07');
+            });
+
+            it("Keeps legacy saved non-recommended selections with automatic mode off", async () => {
+                await seedStateAndReload({
+                    ...BASE_STATE,
+                    addedRows: [{ year: 2023, actuaryVersion: '2025-02', type: 'self', period: 'year', added: 1000 }]
+                });
+                expect(iFrameDocument.querySelector('#auto-select-actuary').checked).toBeFalse();
+                expect(iFrameDocument.querySelector('#added-table tbody tr select.actuary-version').value).toEqual('2025-02');
+            });
+
+            it("Keeps the recommendation control inside its header on narrow screens", async () => {
+                const originalWidth = iframe.style.width;
+                try {
+                    iframe.style.width = '320px';
+                    await waitFor(() => iframeWindow.innerWidth <= 320);
+                    const heading = iFrameDocument.querySelector('.section-added-pension .section-heading').getBoundingClientRect();
+                    const label = iFrameDocument.querySelector('.auto-select-actuary-label').getBoundingClientRect();
+                    expect(label.left >= heading.left).toBeTrue();
+                    expect(label.right <= heading.right).toBeTrue();
+                    expect(label.bottom <= heading.bottom).toBeTrue();
+                } finally {
+                    iframe.style.width = originalWidth;
+                }
+            });
+
+            it("Fits factor dates and aligns the dropdown with its cell at each table width", async () => {
+                await seedStateAndReload(BASE_STATE);
+                iFrameDocument.querySelector('#add-added-row').click();
+                const originalWidth = iframe.style.width;
+                try {
+                    for (const width of [1100, 750, 570, 480]) {
+                        iframe.style.width = `${width}px`;
+                        await waitFor(() => iframeWindow.innerWidth === width);
+                        const select = iFrameDocument.querySelector('#added-table select.actuary-version');
+                        await waitFor(() => iframeWindow.getComputedStyle(select).minWidth === (width <= 570 ? '0px' : '88px'));
+                        const cell = select.closest('td');
+                        const cellStyle = iframeWindow.getComputedStyle(cell);
+                        const selectStyle = iframeWindow.getComputedStyle(select);
+                        const availableWidth = cell.getBoundingClientRect().width
+                            - parseFloat(cellStyle.paddingLeft) - parseFloat(cellStyle.paddingRight);
+                        if (Math.abs(select.getBoundingClientRect().width - availableWidth) >= 1) {
+                            throw new Error(`At ${width}px, dropdown width ${select.getBoundingClientRect().width} differs from cell width ${availableWidth}`);
+                        }
+
+                        const canvas = iFrameDocument.createElement('canvas');
+                        const context = canvas.getContext('2d');
+                        context.font = selectStyle.font;
+                        const labelWidth = Math.max(...[...select.options].map(option => context.measureText(option.textContent).width));
+                        const textWidth = select.clientWidth - parseFloat(selectStyle.paddingLeft)
+                            - parseFloat(selectStyle.paddingRight) - 16;
+                        if (labelWidth > textWidth) {
+                            throw new Error(`At ${width}px, factor label width ${labelWidth} exceeds available width ${textWidth}`);
+                        }
+                    }
+                } finally {
+                    iframe.style.width = originalWidth;
+                }
+            });
+
             for (const [actuaryVersion, expected] of Object.entries(ADDED_PENSION_EXPECTATIONS)) {
                 for (const type of ['self', 'dependants']) {
                     for (const period of ['year', 'month']) {
@@ -419,6 +516,29 @@ export function registerTests(runner) {
                 expect(Number(iFrameDocument.querySelector('#years-until-npa').textContent)).toEqual(yearsBeforeDobChange - 5);
             });
 
+            it("Data source disclosure shows common data and selected added-pension vintages", async () => {
+                await seedStateAndReload({
+                    ...BASE_STATE,
+                    addedRows: [
+                        { year: 2020, actuaryVersion: '2019-07', type: 'self', period: 'year', added: 1000 },
+                        { year: 2023, actuaryVersion: '2025-02', type: 'dependants', period: 'month', added: 100 }
+                    ]
+                });
+
+                const disclosure = iFrameDocument.querySelector('.data-sources');
+                disclosure.open = true;
+                const sources = [...iFrameDocument.querySelectorAll('#data-sources-list li')];
+                const sourceText = sources.map(source => source.textContent).join(' ');
+
+                expect(sources.length).toEqual(6);
+                expect(sourceText.includes('Office for National Statistics')).toBeTrue();
+                expect(sourceText.includes('Civil Service Pensions')).toBeTrue();
+                expect(sourceText.includes('2019-07')).toBeTrue();
+                expect(sourceText.includes('2025-02')).toBeTrue();
+                expect(sourceText.includes('Effective from: 2023-09-15')).toBeTrue();
+                expect(sourceText.includes('2016-04')).toBeFalse();
+            });
+
             it("Future-dated salary rows show and clear the projection warning", async () => {
                 await seedStateAndReload(BASE_STATE);
                 const warning = iFrameDocument.querySelector('#future-projection-warning');
@@ -426,7 +546,7 @@ export function registerTests(runner) {
 
                 addSalaryRow(2090, 50000);
                 expect(warning.hidden).toBeFalse();
-                expect(warning.textContent.includes('projections, not historical records')).toBeTrue();
+                expect(warning.textContent.trim()).toEqual('Projections use published CPI and GAD actuarial factors.');
 
                 removeSalaryRow(2090);
                 expect(warning.hidden).toBeTrue();

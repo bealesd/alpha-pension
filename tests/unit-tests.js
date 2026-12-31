@@ -318,6 +318,12 @@ export function registerTests(runner) {
         });
 
         describe("AddedPension factors", () => {
+            it("Looks up the 2015 purchase and revaluation factors", () => {
+                const sut = new AddedPension();
+                expect(sut.getAddedPensionByPeriodicalContributionFactors(40, "self", "2015-06")).toBe(4.24);
+                expect(sut.getAddedPensionRevaluationFactorByYears(20, "2015-06")).toBe(1.49);
+            });
+
             it("Contribution factor differs by actuary version", () => {
                 const sut = new AddedPension();
 

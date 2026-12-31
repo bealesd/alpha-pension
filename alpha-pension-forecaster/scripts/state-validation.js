@@ -115,6 +115,10 @@ export function validateHistoricSalaryState(state) {
         errors.push(`Unsupported state version "${state.version}".`);
     }
 
+    if (state.autoSelectActuaryVersion !== undefined && typeof state.autoSelectActuaryVersion !== 'boolean') {
+        errors.push('autoSelectActuaryVersion must be a boolean.');
+    }
+
     if (!Array.isArray(state.salaryRows)) {
         errors.push('salaryRows must be an array.');
     } else {

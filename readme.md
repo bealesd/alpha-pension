@@ -81,6 +81,8 @@ Then open `http://127.0.0.1:5501/`. Stop the server with `Ctrl+C`.
 
 ## Running the Tests
 
+`npm run test:browser` also runs `npm run check:data-provenance`, which verifies that every JavaScript data module has source metadata. CI runs both checks on pull requests and pushes to `main`.
+
 The tests run in the browser using [js-test](https://github.com/bealesd/js-test). There are two suites:
 
 * **Unit tests** (`tests/test-runner.html`): calculation logic in `scripts/`.

@@ -1,3 +1,11 @@
+export const provenance = Object.freeze({
+  publisher: 'Office for National Statistics',
+  publication: 'Consumer price inflation detailed reference tables',
+  reference: 'September CPI index values',
+  vintage: 'Data through September 2026',
+  sourceUrl: 'https://www.ons.gov.uk/economy/inflationandpriceindices/datasets/consumerpriceinflation'
+});
+
 export const cpiSeptember = {
   2014: 100.285,
   2015: 100.160,

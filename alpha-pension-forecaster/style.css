@@ -114,6 +114,17 @@
 .summary { grid-area: summary; }
 .section-breakdown { grid-area: breakdown; }
 
+.section-added-pension .section-heading {
+    flex-wrap: wrap;
+}
+
+.auto-select-actuary-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+}
+
 .section,
 .summary {
     container-type: inline-size;
@@ -196,6 +207,28 @@
 .projection-note {
     padding-top: 10px;
     border-top: 1px solid var(--color-border);
+}
+
+.data-sources {
+    margin-top: 12px;
+    font-size: var(--font-sm);
+}
+
+.data-sources summary {
+    color: var(--color-primary);
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.data-sources ul {
+    display: grid;
+    gap: 8px;
+    margin: 10px 0 0;
+    padding-left: 18px;
+}
+
+.data-sources a {
+    color: var(--color-primary);
 }
 
 .header-actions {
@@ -323,6 +356,11 @@ td {
 
 td input {
     width: 100%;
+}
+
+#added-table .actuary-version {
+    width: 100%;
+    min-width: 88px;
 }
 
 .actions-column {
@@ -647,6 +685,10 @@ td input {
         padding-right: 3px;
         padding-left: 3px;
         font-size: 12px;
+    }
+
+    #added-table .actuary-version {
+        min-width: 0;
     }
 
     #added-table .remove-row {

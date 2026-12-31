@@ -15,11 +15,13 @@ import { formatValidationErrors, validateHistoricSalaryState } from './state-val
  * @param {SalaryRow[]} salaryRows
  * @param {AddedRow[]} addedRows
  * @param {Settings} settings
+ * @param {boolean} [autoSelectActuaryVersion]
  * @returns {HistoricSalaryState}
  */
-export function createState(salaryRows, addedRows, settings) {
+export function createState(salaryRows, addedRows, settings, autoSelectActuaryVersion) {
     return {
         version: STATE_VERSION,
+        ...(autoSelectActuaryVersion === undefined ? {} : { autoSelectActuaryVersion }),
         salaryRows,
         addedRows,
         settings: {

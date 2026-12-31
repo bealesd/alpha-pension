@@ -1,10 +1,13 @@
+export const provenance = Object.freeze({
+    publisher: "Government Actuary's Department",
+    publication: 'CSPS GB Additional Pension Guidance for CSOPS (22 July 2019)',
+    reference: 'Table 8: P2APPC68, added pension periodical contribution factors for NPA 68',
+    vintage: '2019-07',
+    effectiveFrom: '2019-04-01',
+    sourceUrl: 'https://gadfactorguidancehub.co.uk/media/pdfs/Historic/CSPS_GB/CSPS_GB_CSPS_Additional_Pension_Guidance_CSOPS_22July2019.pdf'
+});
+
 export const alphaAddedPensionByPeriodicalContributionFactorsForNpa201907 = Object.freeze({
-    // Alpha Added Pension revaluation factors
-    // Source:
-    // Government Actuary's Department
-    // CSPS_GB_CSPS_Additional_Pension_Guidance_CSOPS_22July2019.pdf
-    // Table 8: P2APPC68 – Alpha Added Pension by Periodical Contribution factors for normal pension age of 68 (Table 721 in
-    // consolidated factor spreadsheet)
     68: {
         16: { self: 2.05, dependants: 2.23 },
         17: { self: 2.13, dependants: 2.32 },

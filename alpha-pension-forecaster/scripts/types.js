@@ -42,6 +42,7 @@
  * The saved and exported JSON document.
  * @typedef {Object} HistoricSalaryState
  * @property {number} [version]
+ * @property {boolean} [autoSelectActuaryVersion]
  * @property {SalaryRow[]} salaryRows
  * @property {AddedRow[]} addedRows
  * @property {StoredSettings} settings

@@ -1,9 +1,13 @@
+export const provenance = Object.freeze({
+    publisher: "Government Actuary's Department",
+    publication: 'Civil Service Pension Schemes - Consolidated Factor Spreadsheet',
+    reference: 'Added pension revaluation factors, table 0-728',
+    vintage: '2025-02',
+    effectiveFrom: '2023-09-15',
+    sourceUrl: 'https://gadfactorguidancehub.co.uk/media/consolidated_factors/CSPS_GB/CS_GB_Consolidated_Factors_2025-02.xlsx'
+});
+
 export const alphaAddedPensionRevaluationFactorByYears202502 = {
-    // Alpha Added Pension revaluation factors
-    // Source:
-    // Government Actuary's Department
-    // Civil Service Pension Schemes - Consolidated Factor Spreadsheet
-    // Added pension - x-728
     0: {
         factor: 1
     },

@@ -89,7 +89,7 @@
                 <div class="field">
                     <label>CPI %</label>
                     <input type="number" id="cpi" value="0" min="0" max="50" step="any" required>
-                    <span class="help-text">Future yearly inflation.</span>
+                    <span class="help-text">Future yearly inflation (post-2026).</span>
                 </div>
 
             </div>
@@ -115,8 +115,12 @@
                     Later years use the future yearly inflation rate above.
                 </p>
                 <p id="future-projection-warning" class="assumption-note projection-note" role="status" hidden>
-                    Future-dated salary or added-pension rows are projections, not historical records. Estimates use your entered salary and future CPI assumptions.
+                    Projections use published CPI and GAD actuarial factors.
                 </p>
+                <details class="data-sources">
+                    <summary>Data sources</summary>
+                    <ul id="data-sources-list"></ul>
+                </details>
             </aside>
         </section>
 
@@ -147,6 +151,7 @@
         <section class="section section-added-pension">
             <div class="section-heading">
                 <h2>Added pension contributions</h2>
+                <label class="auto-select-actuary-label"><input id="auto-select-actuary" type="checkbox" checked> Auto-select factors</label>
             </div>
 
             <div class="table-wrapper compact-table-wrapper added-pension-table-wrapper">
@@ -157,7 +162,7 @@
                                 <span class="table-heading-full">Start Year April</span>
                                 <span class="table-heading-mobile">Year (Apr)</span>
                             </th>
-                            <th>Actuary Version</th>
+                            <th aria-label="Purchase factors effective from">Factors from</th>
                             <th>Type</th>
                             <th>Period</th>
                             <th aria-label="Added pension">
@@ -245,13 +250,14 @@
 
     <template id="added-row">
         <tr>
-            <td><input type="number" class="year" data-bind="current-year" min="2016" ></td>
+            <td><input type="number" class="year" data-bind="current-year" min="2015" ></td>
 
             <td>
                 <select class="actuary-version">
                     <option value="2025-02" selected>2025-02</option>
                     <option value="2019-07">2019-07</option>
                     <option value="2016-04">2016-04</option>
+                    <option value="2015-06">2015-06</option>
                 </select>
             </td>
 

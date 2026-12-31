@@ -1,7 +1,7 @@
 import { RegularPension } from "./regular-pension.js";
 import { AddedPension } from "../../scripts/added-pension.js";
 import { ALPHA_NORMAL_PENSION_AGE } from "../../scripts/member-timeline.js";
-import earlyPaymentReductionFactorsForNpa from "../../data/factors/early-payment-reduction-factors-for-npa-2025-02.js";
+import earlyPaymentReductionFactorsForNpa from "../../data/factors/early-payment-reduction-factors-for-npa-2026-01.js";
 
 export class TotalPension {
     calculate(memberData) {

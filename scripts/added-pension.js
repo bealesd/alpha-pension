@@ -1,11 +1,12 @@
-import { alphaAddedPensionByPeriodicalContributionFactorsForNpa202502 } from "../data/factors/alpha-added-pension-by-periodical-contribution-factors-for-npa-2025-02.js";
-import { alphaAddedPensionRevaluationFactorByYears202502 } from "../data/factors/alpha-added-pension-revaluation-factors-by-years-2025-02.js";
+import { alphaAddedPensionByPeriodicalContributionFactorsForNpa202502 } from "../data/factors/alpha-added-pension-by-periodical-contribution-factors-for-npa-2026-01.js";
+import { alphaAddedPensionRevaluationFactorByYears202502 } from "../data/factors/alpha-added-pension-revaluation-factors-by-years-2026-01.js";
 
 import { alphaAddedPensionByPeriodicalContributionFactorsForNpa201907 } from "../data/factors/alpha-added-pension-by-periodical-contribution-factors-for-npa-2019-07.js";
 import { alphaAddedPensionRevaluationFactorByYears201907 } from "../data/factors/alpha-added-pension-revaluation-factors-by-years-2019-07.js";
 
 import { alphaAddedPensionByPeriodicalContributionFactorsForNpa201604 } from "../data/factors/alpha-added-pension-by-periodical-contribution-factors-for-npa-2016-04.js";
 import { alphaAddedPensionRevaluationFactorByYears201506 } from "../data/factors/alpha-added-pension-revaluation-factors-by-years-2015-06.js";
+import { alphaAddedPensionByPeriodicalContributionFactorsForNpa201604 as alphaAddedPensionByPeriodicalContributionFactorsForNpa201506 } from "../data/factors/alpha-added-pension-by-periodical-contribution-factors-for-npa-2015-06.js";
 
 import { ALPHA_NORMAL_PENSION_AGE, MemberTimeline } from "./member-timeline.js";
 
@@ -39,7 +40,7 @@ export class AddedPension {
         let factor;
         if (actuaryVersion == '2025-02')
             factor = alphaAddedPensionRevaluationFactorByYears202502[numberOfAprils].factor;
-        else if (actuaryVersion == '2016-04')
+        else if (actuaryVersion == '2016-04' || actuaryVersion == '2015-06')
             factor = alphaAddedPensionRevaluationFactorByYears201506[numberOfAprils].factor;
         else
             factor = alphaAddedPensionRevaluationFactorByYears201907[numberOfAprils].factor;
@@ -51,6 +52,8 @@ export class AddedPension {
         let factor;
         if (actuaryVersion == '2025-02')
             factor = alphaAddedPensionByPeriodicalContributionFactorsForNpa202502[ALPHA_NORMAL_PENSION_AGE][age][type];
+        else if (actuaryVersion == '2015-06')
+            factor = alphaAddedPensionByPeriodicalContributionFactorsForNpa201506[ALPHA_NORMAL_PENSION_AGE][age][type];
         else if (actuaryVersion == '2016-04')
             factor = alphaAddedPensionByPeriodicalContributionFactorsForNpa201604[ALPHA_NORMAL_PENSION_AGE][age][type];
         else

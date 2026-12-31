@@ -1,7 +1,9 @@
 {
+  "type": "module",
   "scripts": {
     "serve": "http-server . -a 127.0.0.1 -p 5501 -c-1",
-    "test:browser": "node scripts/browser-tests.mjs"
+    "check:data-provenance": "node scripts/check-data-provenance.mjs",
+    "test:browser": "npm run check:data-provenance && node scripts/browser-tests.mjs"
   },
   "devDependencies": {
     "http-server": "^14.1.1",
