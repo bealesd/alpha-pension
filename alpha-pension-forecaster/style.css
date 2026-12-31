@@ -459,6 +459,7 @@ td input {
 /* Breakdown Table & Scroll Container */
 .breakdown-wrapper {
     width: 100%;
+    max-height: clamp(420px, 75vh, 820px);
     overflow: auto;
     border: 1px solid var(--color-border-table);
     border-radius: var(--radius);
@@ -484,13 +485,20 @@ td input {
 
 .breakdown-table thead th {
     position: sticky;
-    top: auto;
-    z-index: 5;
+    top: 0;
+    z-index: 10;
     color: var(--table-header-text);
     border-top: 3px solid var(--accent, var(--color-border-table));
     background: linear-gradient(rgba(var(--accent-rgb, 148, 163, 184), var(--header-tint-alpha)),
             rgba(var(--accent-rgb, 148, 163, 184), var(--header-tint-alpha))), var(--table-header-bg);
     white-space: normal;
+    vertical-align: bottom;
+}
+
+.breakdown-table thead th.ts-sortable::after {
+    top: auto;
+    bottom: 10px; /* matches your bottom th padding */
+    transform: none;
 }
 
 .breakdown-table .valuation-year {
@@ -773,6 +781,7 @@ td input {
     .breakdown-table thead th.sticky-salary,
     .breakdown-table thead th.sticky-cpi {
         left: auto;
+        z-index: 10;
     }
 
     .breakdown-table .sticky-age {

@@ -936,7 +936,7 @@ export function registerTests(runner) {
                 const addedTableWrapper = iFrameDocument.querySelector('#added-table').closest('.table-wrapper');
                 expect(addedTableWrapper.scrollWidth <= addedTableWrapper.clientWidth).toBeTrue();
                 iframe.style.width = '480px';
-                expect(iFrameDocument.defaultView.getComputedStyle(iFrameDocument.querySelector('.breakdown-wrapper')).maxHeight).toEqual('none');
+                expect(iFrameDocument.defaultView.getComputedStyle(iFrameDocument.querySelector('.breakdown-wrapper')).maxHeight === 'none').toBeFalse();
 
                 try {
                     await waitFor(() => iFrameDocument.defaultView.matchMedia('(max-width: 520px)').matches);
@@ -957,7 +957,7 @@ export function registerTests(runner) {
                     expect(iFrameDocument.defaultView.getComputedStyle(controls.firstElementChild).flexShrink).toEqual('0');
                     expect(controls.scrollWidth > controls.clientWidth).toBeTrue();
                     const breakdownWrapper = iFrameDocument.querySelector('.breakdown-wrapper');
-                    expect(styles('.breakdown-wrapper').maxHeight).toEqual('none');
+                    expect(styles('.breakdown-wrapper').maxHeight === 'none').toBeFalse();
                     expect(breakdownWrapper.scrollHeight <= breakdownWrapper.clientHeight).toBeTrue();
                     expect(styles('body').scrollbarWidth).toEqual('thin');
                     expect(styles('.table-wrapper').scrollbarWidth).toEqual('thin');
@@ -1223,6 +1223,42 @@ export function registerTests(runner) {
         });
 
         describe("Column controls and headers", () => {
+            it("Keeps breakdown headers visible during vertical and horizontal scrolling", async () => {
+                await seedStateAndReload({
+                    ...BASE_STATE,
+                    salaryRows: Array.from({ length: 36 }, (_, index) => ({ year: 2015 + index, salary: 40000 }))
+                });
+                const originalWidth = iframe.style.width;
+                const wrapper = iFrameDocument.querySelector('.breakdown-wrapper');
+                try {
+                    for (const width of [700, 480]) {
+                        iframe.style.width = `${width}px`;
+                        await waitFor(() => iframeWindow.innerWidth === width);
+                        expect(wrapper.scrollHeight > wrapper.clientHeight).toBeTrue();
+                        wrapper.scrollTo({ top: 250, left: 200, behavior: 'instant' });
+                        await waitFor(() => wrapper.scrollTop > 0 && wrapper.scrollLeft > 0);
+                        await new Promise(resolve => iframeWindow.requestAnimationFrame(() => iframeWindow.requestAnimationFrame(resolve)));
+
+                        const stickyHeader = iFrameDocument.querySelector('#breakdown-table thead th.sticky-year');
+                        const otherHeader = iFrameDocument.querySelector('#breakdown-table thead th.total');
+                        const rowCell = iFrameDocument.querySelector('#breakdown-table tbody .sticky-year');
+                        const top = wrapper.getBoundingClientRect().top + wrapper.clientTop;
+                        expect(Math.abs(stickyHeader.getBoundingClientRect().top - top) < 1).toBeTrue();
+                        expect(Math.abs(otherHeader.getBoundingClientRect().top - top) < 1).toBeTrue();
+                        expect(Math.abs(stickyHeader.getBoundingClientRect().left - wrapper.getBoundingClientRect().left - wrapper.clientLeft) < 1).toBeTrue();
+                        expect(Number(iframeWindow.getComputedStyle(stickyHeader).zIndex) > Number(iframeWindow.getComputedStyle(rowCell).zIndex)).toBeTrue();
+                        expect(Number(iframeWindow.getComputedStyle(otherHeader).zIndex) > Number(iframeWindow.getComputedStyle(rowCell).zIndex)).toBeTrue();
+                        if (width === 480) {
+                            const scrollingHeader = iFrameDocument.querySelector('#breakdown-table thead th.sticky-cpi');
+                            expect(Number(iframeWindow.getComputedStyle(stickyHeader).zIndex) > Number(iframeWindow.getComputedStyle(scrollingHeader).zIndex)).toBeTrue();
+                        }
+                    }
+                } finally {
+                    iframe.style.width = originalWidth;
+                    wrapper.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+                }
+            });
+
             it("Uses unambiguous headers with the current year, not the last entered year", async () => {
                 await seedStateAndReload(SCENARIO_STATE);
                 const year = iframeWindow.Temporal.Now.plainDateISO().year;
@@ -1313,7 +1349,7 @@ export function registerTests(runner) {
 
                 await waitFor(() => iFrameDocument.querySelectorAll('#breakdown-table tbody tr').length > 0);
                 expect(iFrameDocument.defaultView.getComputedStyle(table).borderCollapse).toBe('separate');
-                expect(iFrameDocument.defaultView.getComputedStyle(table.tHead.rows[0].cells[0]).top).toEqual('auto');
+                expect(iFrameDocument.defaultView.getComputedStyle(table.tHead.rows[0].cells[0]).top).toEqual('0px');
 
                 const previousStyles = {
                     maxWidth: wrapper.style.maxWidth,
