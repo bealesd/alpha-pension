@@ -1,6 +1,12 @@
 export const ALPHA_NORMAL_PENSION_AGE = 68;
+export const MAX_CONTRIBUTION_AGE = 75;
 
 export class MemberTimeline  {
+    /** @param {{year: number, month: number, day: number}} dob @param {number} age */
+    static getLastSchemeYearAtAge(dob, age) {
+        return dob.year + age + (dob.month > 4 || (dob.month === 4 && dob.day > 1) ? 1 : 0);
+    }
+
     /**
     * Calculation date for 19/20 will be 01 April 2019.
     * 

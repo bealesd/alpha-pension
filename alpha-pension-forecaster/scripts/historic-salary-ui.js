@@ -4,7 +4,7 @@
  * @import { AddedPensionType, AddedRow, SalaryRow, Settings } from './types.js'
  */
 import { cpiSeptember } from '../../data/inflation/cpi-september.js';
-import { ALPHA_NORMAL_PENSION_AGE, MemberTimeline } from '../../scripts/member-timeline.js';
+import { ALPHA_NORMAL_PENSION_AGE, MAX_CONTRIBUTION_AGE, MemberTimeline } from '../../scripts/member-timeline.js';
 import TableEnhancer from '../../scripts/table-enhancer.js';
 import {
     ADDED_PENSION_PERIOD,
@@ -56,7 +56,6 @@ const DATA_BINDING_HANDLERS = {
         if (el instanceof HTMLInputElement) {
             if (el.value === '')
                 el.value = String(state.currentYear);
-            el.max = String(state.currentYear + 99);
         } else {
             el.textContent = String(state.currentYear).slice(-2);
         }
@@ -75,14 +74,14 @@ const DATA_BINDING_HANDLERS = {
  * Moves a year on by one, for a new row added after the last one.
  * The year is capped so it stays within the range of the year inputs.
  * @param {number} year 0 for a row without a valid year.
- * @param {number} currentYear
+ * @param {number} maxYear
  * @returns {number}
  */
-function bumpYear(year, currentYear) {
+function bumpYear(year, maxYear) {
     if (year <= 0) return 0;
 
     const nextYear = year + 1;
-    return nextYear < currentYear + 99 ? nextYear : year;
+    return Math.min(nextYear, maxYear);
 }
 
 /**
@@ -403,12 +402,7 @@ class HistoricSalaryUI {
         const startYear = getFirstFutureSchemeYear(today.year, today.month);
         const endYear = inputById('autofill-end-year');
         endYear.min = String(startYear);
-        let maxYear = Math.min(this.currentYear + 99, 2200);
-        if (table === 'added') {
-            const age76 = dob.add({ years: 76 });
-            const lastFactorYear = age76.month < 4 || (age76.month === 4 && age76.day === 1) ? age76.year - 1 : age76.year;
-            maxYear = Math.min(maxYear, lastFactorYear);
-        }
+        const maxYear = this.getMaximumContributionYear(dob);
         endYear.max = String(maxYear);
         endYear.value = String(dob.year + ALPHA_NORMAL_PENSION_AGE);
         inputById('autofill-amount').value = String(table === 'salary' ? salary?.salary ?? DEFAULT_SALARY : added?.added ?? DEFAULT_ADDED);
@@ -445,7 +439,7 @@ class HistoricSalaryUI {
         const endYear = Number(inputById('autofill-end-year').value);
         const today = Temporal.Now.plainDateISO();
         const startYear = getFirstFutureSchemeYear(today.year, today.month);
-        if (!Number.isInteger(endYear) || endYear < startYear || endYear > this.currentYear + 99 || endYear > 2200) return [];
+        if (!Number.isInteger(endYear) || endYear < startYear || endYear > this.getMaximumContributionYear(this.getSettings().dob)) return [];
         const mode = /** @type {HTMLSelectElement} */ (document.getElementById('autofill-growth')).value;
         const period = /** @type {HTMLSelectElement} */ (document.getElementById('autofill-period')).value;
         const existingYears = this.autoFillTable === 'salary'
@@ -477,6 +471,9 @@ class HistoricSalaryUI {
         this.update();
         this.scheduleHistory('Auto-fill future years', true);
         this.autoFillDialog().close();
+        const label = this.autoFillTable === 'salary' ? 'salary' : 'added pension';
+        const years = rows.length === 1 ? String(rows[0].year) : `${rows[0].year}–${rows[rows.length - 1].year}`;
+        showToast({ id: 'autofill', message: `Added ${rows.length} future ${label} ${rows.length === 1 ? 'row' : 'rows'} (${years})`, duration: 4000 });
     }
 
     addTableSortingForSalary() {
@@ -577,12 +574,13 @@ class HistoricSalaryUI {
      * @returns {SalaryRow}
      */
     getNextSalaryRowDefaults() {
+        const maxYear = this.getMaximumContributionYear(this.getSettings().dob);
         const last = sortedRowsWithYear(tableRows(DOM_IDS.salaryTable), row => {
             const salaryRow = readSalaryRow(row);
-            return { year: bumpYear(salaryRow.year, this.currentYear), salary: salaryRow.salary };
+            return { year: bumpYear(salaryRow.year, maxYear), salary: salaryRow.salary };
         }).at(-1);
 
-        return last ?? { year: this.currentYear, salary: DEFAULT_SALARY };
+        return last ?? { year: Math.min(this.currentYear, maxYear), salary: DEFAULT_SALARY };
     }
 
     /**
@@ -590,13 +588,14 @@ class HistoricSalaryUI {
      * @returns {AddedRow}
      */
     getNextAddedRowDefaults() {
+        const maxYear = this.getMaximumContributionYear(this.getSettings().dob);
         const last = sortedRowsWithYear(tableRows(DOM_IDS.addedTable), row => {
             const addedRow = readAddedRow(row);
-            return { ...addedRow, year: bumpYear(addedRow.year, this.currentYear) };
+            return { ...addedRow, year: bumpYear(addedRow.year, maxYear) };
         }).at(-1);
 
         return last ?? {
-            year: this.currentYear,
+            year: Math.min(this.currentYear, maxYear),
             added: DEFAULT_ADDED,
             actuaryVersion: DEFAULT_ACTUARY_VERSION,
             period: ADDED_PENSION_PERIOD.YEAR,
@@ -626,6 +625,22 @@ class HistoricSalaryUI {
             return Temporal.PlainDate.from(value || DEFAULT_DOB);
         } catch {
             return Temporal.PlainDate.from(DEFAULT_DOB);
+        }
+    }
+
+    /** @param {Temporal.PlainDate} dob */
+    getMaximumContributionYear(dob) {
+        return Math.min(this.currentYear + 99, 2200, MemberTimeline.getLastSchemeYearAtAge(dob, MAX_CONTRIBUTION_AGE));
+    }
+
+    /** @param {number} maxYear */
+    updateContributionYearLimits(maxYear) {
+        for (const tableId of [DOM_IDS.salaryTable, DOM_IDS.addedTable]) {
+            for (const row of tableRows(tableId)) {
+                const year = /** @type {HTMLInputElement} */ (cellInput(row, DOM_CLASSES.year));
+                year.max = String(maxYear);
+                if (year.validity.rangeOverflow || year.parentElement?.querySelector('.field-error')) updateFieldError(year);
+            }
         }
     }
 
@@ -677,21 +692,29 @@ class HistoricSalaryUI {
         const settings = this.getSettings();
         const salaryRows = this.readSalaryRows();
         const addedRows = this.readAddedRows();
+        const maxYear = this.getMaximumContributionYear(settings.dob);
+        this.updateContributionYearLimits(maxYear);
+        const hasUnsupportedYears = [...salaryRows, ...addedRows].some(row => row.year > maxYear);
+        const unsupportedWarning = /** @type {HTMLElement} */ (document.getElementById('unsupported-contribution-years'));
+        unsupportedWarning.hidden = !hasUnsupportedYears;
         const today = Temporal.Now.plainDateISO();
         const hasFutureRows = [...salaryRows, ...addedRows].some(row =>
-            Temporal.PlainDate.compare(
-                Temporal.PlainDate.from({ year: row.year, month: 4, day: 1 }),
-                today
-            ) > 0
+            row.year > today.year || (row.year === today.year && today.month < 4)
         );
         const futureProjectionWarning = document.getElementById(DOM_IDS.futureProjectionWarning);
         if (futureProjectionWarning) futureProjectionWarning.hidden = !hasFutureRows;
 
-        const result = this.calculator.calculate({ salaryRows, addedRows, settings });
-        this.latestYear = result.latestYear;
-
-        renderSummaryCards(result.totals);
-        this.breakdownTable.render(result.rows);
+        if (hasUnsupportedYears) {
+            for (const id of [DOM_IDS.totalSalary, DOM_IDS.totalSalaryContributions, DOM_IDS.totalAdded, DOM_IDS.totalSalaryPension, DOM_IDS.totalAddedPension, DOM_IDS.totalCombined]) {
+                setText(id, 'Unavailable');
+            }
+            this.breakdownTable.render([]);
+        } else {
+            const result = this.calculator.calculate({ salaryRows, addedRows, settings });
+            this.latestYear = result.latestYear;
+            renderSummaryCards(result.totals);
+            this.breakdownTable.render(result.rows);
+        }
         this.renderDataSources(addedRows);
 
         const saveResult = storage.saveState(this.storageKey, storage.createState(salaryRows, addedRows, settings, inputById(DOM_IDS.autoSelectActuary).checked));

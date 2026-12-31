@@ -70,6 +70,11 @@ export function registerTests(runner) {
     const { it, describe, expect, spy } = runner;
 
     describe("Auto-fill growth", () => {
+        it("Finds the last scheme year with age 75 on 1 April", () => {
+            expect(MemberTimeline.getLastSchemeYearAtAge({ year: 1980, month: 4, day: 1 }, 75)).toBe(2055);
+            expect(MemberTimeline.getLastSchemeYearAtAge({ year: 1980, month: 4, day: 2 }, 75)).toBe(2056);
+            expect(MemberTimeline.getLastSchemeYearAtAge({ year: 1980, month: 2, day: 29 }, 75)).toBe(2055);
+        });
         it("Starts with the next future April, including before the scheme year begins", () => {
             expect(getFirstFutureSchemeYear(2026, 3)).toBe(2026);
             expect(getFirstFutureSchemeYear(2026, 4)).toBe(2027);

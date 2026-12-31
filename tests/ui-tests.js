@@ -76,6 +76,85 @@ export function registerTests(runner) {
         });
 
         describe("Auto-fill future years", () => {
+            it("Applies the age-75 April limit to both tables and auto-fill dialogs", async () => {
+                await seedStateAndReload({
+                    ...BASE_STATE,
+                    settings: { ...BASE_STATE.settings, dob: '1980-04-01' },
+                    salaryRows: [{ year: 2055, salary: 1000 }],
+                    addedRows: [{ year: 2055, actuaryVersion: '2025-02', type: 'self', period: 'year', added: 100 }]
+                });
+                for (const table of ['salary', 'added']) {
+                    expect(iFrameDocument.querySelector(`#${table}-table tbody .year`).max).toEqual('2055');
+                    iFrameDocument.querySelector(`#autofill-${table}`).click();
+                    expect(iFrameDocument.querySelector('#autofill-end-year').max).toEqual('2055');
+                    iFrameDocument.querySelector('#autofill-cancel').click();
+                }
+                iFrameDocument.querySelector('#add-salary-row').click();
+                iFrameDocument.querySelector('#add-added-row').click();
+                expect(iFrameDocument.querySelector('#salary-table tbody tr:last-child .year').value).toEqual('2055');
+                expect(iFrameDocument.querySelector('#added-table tbody tr:last-child .year').value).toEqual('2055');
+
+                changeDob('1980-04-02');
+                for (const table of ['salary', 'added']) {
+                    expect(iFrameDocument.querySelector(`#${table}-table tbody .year`).max).toEqual('2056');
+                    iFrameDocument.querySelector(`#autofill-${table}`).click();
+                    expect(iFrameDocument.querySelector('#autofill-end-year').max).toEqual('2056');
+                    iFrameDocument.querySelector('#autofill-cancel').click();
+                }
+            });
+
+            it("Preserves unsupported saved rows and restores calculations after correcting the date of birth", async () => {
+                await seedStateAndReload({
+                    ...BASE_STATE,
+                    settings: { ...BASE_STATE.settings, dob: '1980-04-01' },
+                    salaryRows: [{ year: 2056, salary: 40000 }],
+                    addedRows: [{ year: 2056, actuaryVersion: '2025-02', type: 'self', period: 'year', added: 100 }]
+                });
+                let warning = iFrameDocument.querySelector('#unsupported-contribution-years');
+                expect(warning.hidden).toBeFalse();
+                expect(overviewValue('total-combined')).toEqual('Unavailable');
+                expect(breakdownRowCount()).toEqual(0);
+                expect(iFrameDocument.querySelector('#salary-table tbody .year').value).toEqual('2056');
+                expect(iFrameDocument.querySelector('#added-table tbody .year').value).toEqual('2056');
+                const saved = JSON.parse(localStorage.getItem(iframe.dataset.storageKey));
+                expect(saved.salaryRows[0].year).toEqual(2056);
+                expect(saved.addedRows[0].year).toEqual(2056);
+
+                const reloaded = waitForIframeLoad(iframe);
+                iframe.contentWindow.location.reload();
+                await reloaded;
+                refreshFrameReferences();
+                warning = iFrameDocument.querySelector('#unsupported-contribution-years');
+                expect(warning.hidden).toBeFalse();
+                expect(iFrameDocument.querySelector('#salary-table tbody .year').value).toEqual('2056');
+                expect(iFrameDocument.querySelector('#added-table tbody .year').value).toEqual('2056');
+
+                changeDob('1980-04-02');
+                expect(warning.hidden).toBeTrue();
+                expect(overviewValue('total-combined') === 'Unavailable').toBeFalse();
+                expect(breakdownRowCount()).toEqual(1);
+                changeDob('1980-04-01');
+                expect(warning.hidden).toBeFalse();
+                const salaryYear = iFrameDocument.querySelector('#salary-table tbody .year');
+                salaryYear.value = '2055';
+                dispatchInput(salaryYear);
+                expect(warning.hidden).toBeFalse();
+                const addedYear = iFrameDocument.querySelector('#added-table tbody .year');
+                addedYear.value = '2055';
+                dispatchInput(addedYear);
+                expect(warning.hidden).toBeTrue();
+                expect(breakdownRowCount()).toEqual(1);
+
+                addedYear.value = '2056';
+                dispatchInput(addedYear);
+                expect(warning.hidden).toBeFalse();
+                expect(addedYear.validity.rangeOverflow).toBeTrue();
+                expect(overviewValue('total-combined')).toEqual('Unavailable');
+                addedYear.value = '2055';
+                dispatchInput(addedYear);
+                expect(warning.hidden).toBeTrue();
+            });
+
             it("Uses the CPI assumption or a custom percentage and disables generation when years are filled", async () => {
                 const now = new Date();
                 const firstFutureYear = now.getFullYear() + (now.getMonth() < 3 ? 0 : 1);
@@ -148,6 +227,7 @@ export function registerTests(runner) {
                 iFrameDocument.querySelector('#autofill-generate').click();
                 const salaryRows = () => [...iFrameDocument.querySelectorAll('#salary-table tbody tr')].map(row => [row.querySelector('.year').value, row.querySelector('.salary').value]);
                 expect(salaryRows()).toEqual([[String(firstFutureYear + 1), '777'], [String(firstFutureYear), '1000'], [String(firstFutureYear + 2), '1200']]);
+                expect(toastMessages().includes(`Added 2 future salary rows (${firstFutureYear}–${firstFutureYear + 2})`)).toBeTrue();
                 iFrameDocument.querySelector('#undo-btn').click();
                 expect(salaryRows()).toEqual([[String(firstFutureYear + 1), '777']]);
                 iFrameDocument.querySelector('#redo-btn').click();
@@ -188,6 +268,7 @@ export function registerTests(runner) {
                 expect(rows[2].querySelector('.year').value).toEqual(String(firstFutureYear + 1));
                 expect(rows[2].querySelector('.period').value).toEqual('month');
                 expect(rows[2].querySelector('.added').value).toEqual('100');
+                expect(toastMessages().includes(`Added 1 future added pension row (${firstFutureYear + 1})`)).toBeTrue();
                 iFrameDocument.querySelector('#autofill-added').click();
                 const nextEnd = iFrameDocument.querySelector('#autofill-end-year');
                 nextEnd.value = String(firstFutureYear + 1);
