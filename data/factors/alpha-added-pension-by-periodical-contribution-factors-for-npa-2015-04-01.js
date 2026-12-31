@@ -7,7 +7,7 @@ export const provenance = Object.freeze({
     sourceUrl: 'https://gadfactorguidancehub.co.uk/media/pdfs/Historic/CSPS_GB/CSPS_GB_CSOPS_Added_Pension_Guidance_FINAL-29June15.pdf'
 });
 
-export const alphaAddedPensionByPeriodicalContributionFactorsForNpa201604 = Object.freeze({
+export const alphaAddedPensionByPeriodicalContributionFactorsForNpa20150401 = Object.freeze({
     68: {         
         16: { self: 1.35, dependants: 1.50 },
         17: { self: 1.42, dependants: 1.58 },

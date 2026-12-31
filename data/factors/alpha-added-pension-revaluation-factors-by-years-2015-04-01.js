@@ -7,7 +7,7 @@ export const provenance = Object.freeze({
     sourceUrl: 'https://gadfactorguidancehub.co.uk/media/pdfs/Historic/CSPS_GB/CSPS_GB_CSOPS_Added_Pension_Guidance_FINAL-29June15.pdf'
 });
 
-export const alphaAddedPensionRevaluationFactorByYears201506 = {
+export const alphaAddedPensionRevaluationFactorByYears20150401 = {
     0: { factor: 1.00 },
     1: { factor: 1.02 },
     2: { factor: 1.04 },

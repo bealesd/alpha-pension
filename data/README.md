@@ -8,6 +8,9 @@ it describes; the Forecaster imports it for its Data sources disclosure.
 Factor datasets may also provide `effectiveFrom` as an ISO date (`YYYY-MM-DD`).
 The Forecaster recommends the purchase-factor version effective on 1 April of
 the selected scheme year, using the existing paired revaluation table.
+Added-pension factor filenames and export names use the effective date; the
+source publication date remains in `vintage`. Saved actuary-version IDs remain
+unchanged for compatibility.
 
 Run `npm run check:data-provenance` locally. The check is also included in
 `npm run test:browser`, which runs in CI on pull requests and pushes to `main`.

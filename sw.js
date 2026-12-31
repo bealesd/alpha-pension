@@ -1,4 +1,4 @@
-const CACHE_NAME = 'alpha-calc-v1.16';
+const CACHE_NAME = 'alpha-calc-v1.17';
 const assets = [
     './',
     './quick-pension-forecast/index.html',
@@ -9,14 +9,14 @@ const assets = [
     './alpha-pension-forecaster/index.html',
     './alpha-pension-forecaster/style.css',
     './scripts/added-pension.js',
-    './data/factors/alpha-added-pension-by-periodical-contribution-factors-for-npa-2026-01.js',
-    './data/factors/alpha-added-pension-by-periodical-contribution-factors-for-npa-2019-07.js',
-    './data/factors/alpha-added-pension-by-periodical-contribution-factors-for-npa-2016-04.js',
-    './data/factors/alpha-added-pension-by-periodical-contribution-factors-for-npa-2015-06.js',
-    './data/factors/alpha-added-pension-revaluation-factors-by-years-2026-01.js',
-    './data/factors/alpha-added-pension-revaluation-factors-by-years-2019-07.js',
-    './data/factors/alpha-added-pension-revaluation-factors-by-years-2016-04.js',
-    './data/factors/alpha-added-pension-revaluation-factors-by-years-2015-06.js',
+    './data/factors/alpha-added-pension-by-periodical-contribution-factors-for-npa-2023-09-15.js',
+    './data/factors/alpha-added-pension-by-periodical-contribution-factors-for-npa-2019-04-01.js',
+    './data/factors/alpha-added-pension-by-periodical-contribution-factors-for-npa-2016-03-16.js',
+    './data/factors/alpha-added-pension-by-periodical-contribution-factors-for-npa-2015-04-01.js',
+    './data/factors/alpha-added-pension-revaluation-factors-by-years-2023-09-15.js',
+    './data/factors/alpha-added-pension-revaluation-factors-by-years-2019-04-01.js',
+    './data/factors/alpha-added-pension-revaluation-factors-by-years-2016-03-16.js',
+    './data/factors/alpha-added-pension-revaluation-factors-by-years-2015-04-01.js',
     './data/factors/early-payment-reduction-factors-for-npa-2026-01.js',
     './data/inflation/cpi-september.js',
     "./assets/images/logo-48x48.png",

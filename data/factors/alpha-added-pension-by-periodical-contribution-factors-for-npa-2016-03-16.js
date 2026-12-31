@@ -1,13 +1,13 @@
 export const provenance = Object.freeze({
     publisher: "Government Actuary's Department",
-    publication: 'CSPS GB Addendum for CSOPS Added Pension Guidance (4 April 2016)',
+    publication: 'Civil Service and Others Pension Scheme (CSOPS)',
     reference: 'Table 8: P2APPC68, added pension periodical contribution factors for NPA 68',
-    vintage: '2016-04',
+    vintage: '2016-04-04',
     effectiveFrom: '2016-03-16',
     sourceUrl: 'https://gadfactorguidancehub.co.uk/media/pdfs/Historic/CSPS_GB/CSPS_GB_Addendum_for_CSOPS_Added_Pension_Guidance_04042016.pdf'
 });
 
-export const alphaAddedPensionByPeriodicalContributionFactorsForNpa201604 = Object.freeze({
+export const alphaAddedPensionByPeriodicalContributionFactorsForNpa20160316 = Object.freeze({
     68: {         
         16: { self: 1.35, dependants: 1.50 },
         17: { self: 1.42, dependants: 1.58 },

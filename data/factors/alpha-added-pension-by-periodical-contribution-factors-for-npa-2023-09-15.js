@@ -1,13 +1,13 @@
 export const provenance = Object.freeze({
     publisher: "Government Actuary's Department",
-    publication: 'Civil Service Pension Schemes - Consolidated Factor Spreadsheet',
-    reference: 'Added pension periodical contribution factors, table 0-721 (P2APPC68, NPA 68)',
+    publication: 'PCSPS_EW - Consolidated Factor Spreadsheet',
+    reference: 'Alpha Added Pension by periodical contribution factors for normal pension age of 68. Worksheet: Added pension - x-721',
     vintage: '2026-01',
     effectiveFrom: '2023-09-15',
     sourceUrl: 'https://gadfactorguidancehub.co.uk/media/consolidated_factors/CSPS_GB/CS_GB_Consolidated_Factors_2026-01.xlsx'
 });
 
-export const alphaAddedPensionByPeriodicalContributionFactorsForNpa202502 = Object.freeze({
+export const alphaAddedPensionByPeriodicalContributionFactorsForNpa20230915 = Object.freeze({
     68: {
         16: { self: 2.99, dependants: 3.27 },
         17: { self: 3.10, dependants: 3.40 },
