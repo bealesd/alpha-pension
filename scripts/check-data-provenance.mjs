@@ -38,8 +38,8 @@ for (const file of files) {
             }
         }
 
-        const periodicalPurchase = displayPath.startsWith('data/factors/alpha-added-pension-by-periodical-contribution-factors-for-npa-');
-        if ((periodicalPurchase || metadata.selfFactorBasis !== undefined) && !['male', 'unisex'].includes(metadata.selfFactorBasis)) {
+        const purchaseFactors = /^data\/factors\/alpha-added-pension-by-(periodical|lump-sum)-contribution-factors-for-npa-/.test(displayPath);
+        if ((purchaseFactors || metadata.selfFactorBasis !== undefined) && !['male', 'unisex'].includes(metadata.selfFactorBasis)) {
             errors.push(`${displayPath}: provenance.selfFactorBasis must be "male" or "unisex".`);
         }
 

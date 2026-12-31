@@ -22,7 +22,7 @@ import { DOM_CLASSES, DOM_IDS, cellInput, cloneRowTemplate, formatCurrency, inpu
 import { calculateAutoFillRows, getFirstFutureSchemeYear, HistoricSalaryCalculator, isAddedPensionPeriod, isAddedPensionType } from './historic-salary-calculator.js';
 import * as storage from './historic-salary-storage.js';
 import { dismissToast, showToast, updateFieldError } from '../../scripts/toast.js';
-import { FORECASTER_DATA_SOURCES, recommendedActuaryVersion } from './data-sources.js';
+import { FORECASTER_DATA_SOURCES, getAddedPensionSources, recommendedActuaryVersion } from './data-sources.js';
 
 /** Values filled in from the calculator state by `data-bind` attributes in the HTML. */
 const DOM_BINDINGS = Object.freeze({
@@ -104,7 +104,7 @@ function readAddedRow(row) {
         year: Number(cellInput(row, DOM_CLASSES.year).value) || 0,
         actuaryVersion: cellInput(row, DOM_CLASSES.actuaryVersion).value,
         type: /** @type {AddedPensionType} */ (cellInput(row, DOM_CLASSES.type).value),
-        period: /** @type {'year' | 'month'} */ (cellInput(row, DOM_CLASSES.period).value),
+        period: /** @type {import('./types.js').AddedPensionPeriod} */ (cellInput(row, DOM_CLASSES.period).value),
         added: Number(cellInput(row, DOM_CLASSES.added).value) || 0
     };
 }
@@ -252,6 +252,10 @@ class HistoricSalaryUI {
                         if (row) this.recommendActuaryForRow(row);
                     }
                 }
+                if (tableId === DOM_IDS.addedTable && event.target instanceof HTMLSelectElement && event.target.classList.contains(DOM_CLASSES.period)) {
+                    const row = event.target.closest('tr');
+                    if (row) this.updateAddedPeriod(row, autoSelectActuary.checked);
+                }
                 this.update();
                 this.scheduleHistory(this.getHistoryLabel(event.target), false, this.getHistoryFocusTarget(event.target));
             });
@@ -259,11 +263,15 @@ class HistoricSalaryUI {
                 if (event.target instanceof HTMLSelectElement) updateFieldError(event.target);
                 if (tableId === DOM_IDS.addedTable && event.target instanceof HTMLSelectElement && event.target.classList.contains(DOM_CLASSES.actuaryVersion)) {
                     const row = event.target.closest('tr');
-                    const recommended = row && recommendedActuaryVersion(Number(cellInput(row, DOM_CLASSES.year).value));
+                    const recommended = row && recommendedActuaryVersion(Number(cellInput(row, DOM_CLASSES.year).value), cellInput(row, DOM_CLASSES.period).value);
                     if (recommended && event.target.value !== recommended) autoSelectActuary.checked = false;
                 }
                 if (event.target instanceof HTMLSelectElement && event.target.classList.contains(DOM_CLASSES.type)) {
                     this.updateAddedTypeLabel(event.target);
+                }
+                if (tableId === DOM_IDS.addedTable && event.target instanceof HTMLSelectElement && event.target.classList.contains(DOM_CLASSES.period)) {
+                    const row = event.target.closest('tr');
+                    if (row) this.updateAddedPeriod(row, autoSelectActuary.checked);
                 }
                 this.update();
                 this.scheduleHistory(this.getHistoryLabel(event.target), false, this.getHistoryFocusTarget(event.target));
@@ -360,7 +368,7 @@ class HistoricSalaryUI {
     handleAddAddedRow(event) {
         event.preventDefault();
         const defaults = this.getNextAddedRowDefaults();
-        this.addAddedRow({ ...defaults, actuaryVersion: recommendedActuaryVersion(defaults.year) ?? defaults.actuaryVersion });
+        this.addAddedRow({ ...defaults, actuaryVersion: recommendedActuaryVersion(defaults.year, defaults.period) ?? defaults.actuaryVersion });
         this.update();
         this.scheduleHistory('Add contribution', true);
     }
@@ -419,7 +427,8 @@ class HistoricSalaryUI {
         const mode = /** @type {HTMLSelectElement} */ (document.getElementById('autofill-growth')).value;
         const growthInput = inputById('autofill-growth-value');
         const custom = mode === 'percent' || mode === 'amount';
-        const period = this.autoFillTable === 'added' && /** @type {HTMLSelectElement} */ (document.getElementById('autofill-period')).value === 'month' ? 'month' : 'year';
+        const selectedPeriod = /** @type {HTMLSelectElement} */ (document.getElementById('autofill-period')).value;
+        const period = this.autoFillTable === 'added' && selectedPeriod === 'lump' ? 'lump sum' : this.autoFillTable === 'added' && selectedPeriod === 'month' ? 'month' : 'year';
         /** @type {HTMLElement} */ (document.getElementById('autofill-amount-label')).textContent = `Starting amount (£ per ${period})`;
         /** @type {HTMLElement} */ (document.getElementById('autofill-growth-value-field')).hidden = !custom;
         /** @type {HTMLElement} */ (document.getElementById('autofill-growth-value-label')).textContent = mode === 'percent' ? 'Annual increase (%)' : `Annual increase (£ per ${period})`;
@@ -466,7 +475,7 @@ class HistoricSalaryUI {
         const period = /** @type {HTMLSelectElement} */ (document.getElementById('autofill-period')).value;
         for (const row of rows) {
             if (this.autoFillTable === 'salary') this.addSalaryRow({ year: row.year, salary: row.amount });
-            else this.addAddedRow({ year: row.year, added: row.amount, type: /** @type {import('./types.js').AddedPensionType} */ (type), period: /** @type {'year' | 'month'} */ (period), actuaryVersion: recommendedActuaryVersion(row.year) ?? DEFAULT_ACTUARY_VERSION });
+            else this.addAddedRow({ year: row.year, added: row.amount, type: /** @type {import('./types.js').AddedPensionType} */ (type), period: /** @type {import('./types.js').AddedPensionPeriod} */ (period), actuaryVersion: recommendedActuaryVersion(row.year, period) ?? DEFAULT_ACTUARY_VERSION });
         }
         this.update();
         this.scheduleHistory('Auto-fill future years', true);
@@ -508,14 +517,7 @@ class HistoricSalaryUI {
         const period = isAddedPensionPeriod(data.period) ? data.period : ADDED_PENSION_PERIOD.YEAR;
 
         const actuarySelect = cellInput(tr, DOM_CLASSES.actuaryVersion);
-        if (actuarySelect instanceof HTMLSelectElement) {
-            for (const option of actuarySelect.options) {
-                const source = FORECASTER_DATA_SOURCES.addedPensionByActuaryVersion[option.value]?.[0];
-                if (source?.effectiveFrom) {
-                    option.textContent = factorDateFormatter.format(new Date(`${source.effectiveFrom}T00:00:00Z`));
-                }
-            }
-        }
+        this.updateActuaryVersionLabels(actuarySelect, period);
         actuarySelect.value = data.actuaryVersion || DEFAULT_ACTUARY_VERSION;
         cellInput(tr, DOM_CLASSES.year).value = String(data.year ?? this.currentYear);
         const typeSelect = cellInput(tr, DOM_CLASSES.type);
@@ -527,9 +529,27 @@ class HistoricSalaryUI {
         tableBody(DOM_IDS.addedTable).appendChild(tr);
     }
 
+    /** @param {HTMLInputElement | HTMLSelectElement} actuarySelect @param {string} period */
+    updateActuaryVersionLabels(actuarySelect, period) {
+        if (actuarySelect instanceof HTMLSelectElement) {
+            for (const option of actuarySelect.options) {
+                const source = getAddedPensionSources(option.value, period)[0];
+                if (source?.effectiveFrom) {
+                    option.textContent = factorDateFormatter.format(new Date(`${source.effectiveFrom}T00:00:00Z`));
+                }
+            }
+        }
+    }
+
+    /** @param {Element} row @param {boolean} recommend */
+    updateAddedPeriod(row, recommend) {
+        this.updateActuaryVersionLabels(cellInput(row, DOM_CLASSES.actuaryVersion), cellInput(row, DOM_CLASSES.period).value);
+        if (recommend) this.recommendActuaryForRow(row);
+    }
+
     /** @param {Element} row */
     recommendActuaryForRow(row) {
-        const recommended = recommendedActuaryVersion(Number(cellInput(row, DOM_CLASSES.year).value));
+        const recommended = recommendedActuaryVersion(Number(cellInput(row, DOM_CLASSES.year).value), cellInput(row, DOM_CLASSES.period).value);
         if (recommended) cellInput(row, DOM_CLASSES.actuaryVersion).value = recommended;
     }
 
@@ -658,10 +678,7 @@ class HistoricSalaryUI {
         const list = document.getElementById('data-sources-list');
         if (!list) return;
 
-        const versionsInUse = new Set(addedRows.map(row => row.actuaryVersion));
-        const factorSources = [...versionsInUse].flatMap(version =>
-            FORECASTER_DATA_SOURCES.addedPensionByActuaryVersion[version] ?? []
-        );
+        const factorSources = [...new Set(addedRows.flatMap(row => getAddedPensionSources(row.actuaryVersion, row.period)))];
         const sources = [...FORECASTER_DATA_SOURCES.common, ...factorSources];
 
         list.replaceChildren();
@@ -697,6 +714,8 @@ class HistoricSalaryUI {
         const settings = this.getSettings();
         const salaryRows = this.readSalaryRows();
         const addedRows = this.readAddedRows();
+        const lumpWarning = /** @type {HTMLElement} */ (document.getElementById('lump-sum-date-warning'));
+        lumpWarning.hidden = !addedRows.some(row => row.period === ADDED_PENSION_PERIOD.LUMP);
         const maxYear = this.getMaximumContributionYear(settings.dob);
         this.updateContributionYearLimits(maxYear);
         const hasUnsupportedYears = [...salaryRows, ...addedRows].some(row => row.year > maxYear);
@@ -965,7 +984,7 @@ class HistoricSalaryUI {
         cpiInput.value = String(state.settings.cpi ?? Number(cpiInput.value));
 
         inputById(DOM_IDS.autoSelectActuary).checked = state.autoSelectActuaryVersion
-            ?? state.addedRows.every(row => row.actuaryVersion === recommendedActuaryVersion(row.year));
+            ?? state.addedRows.every(row => row.actuaryVersion === recommendedActuaryVersion(row.year, row.period));
 
         tableBody(DOM_IDS.salaryTable).innerHTML = '';
         state.salaryRows.forEach(row => this.addSalaryRow(row));

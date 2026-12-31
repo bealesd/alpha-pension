@@ -117,6 +117,9 @@
                 <p id="future-projection-warning" class="assumption-note projection-note" role="status" hidden>
                     Projections use published CPI and GAD actuarial factors. Figures labelled in <span data-bind="current-year"></span> £ include future pension amounts without adjusting them back to that year.
                 </p>
+                <p id="lump-sum-date-warning" class="assumption-note projection-note" role="status" hidden>
+                    Lump sums are estimated using 1 April of the selected year. The actual quote or payment date can change the factors and result.
+                </p>
                 <details class="data-sources">
                     <summary>Data sources</summary>
                     <ul id="data-sources-list"></ul>
@@ -260,8 +263,8 @@
                         <select id="autofill-type"><option value="self">Self</option><option value="dependants">Dependants</option></select>
                     </div>
                     <div class="field">
-                        <label for="autofill-period">Amount per</label>
-                        <select id="autofill-period"><option value="year">Year</option><option value="month">Month</option></select>
+                        <label for="autofill-period">Period</label>
+                        <select id="autofill-period"><option value="month">Month</option><option value="year">Year</option><option value="lump">Lump</option></select>
                     </div>
                 </div>
                 <div class="field">
@@ -317,8 +320,9 @@
 
             <td>
                 <select class="period">
-                    <option value="year">Year</option>
                     <option value="month">Month</option>
+                    <option value="year" selected>Year</option>
+                    <option value="lump">Lump</option>
                 </select>
             </td>
 

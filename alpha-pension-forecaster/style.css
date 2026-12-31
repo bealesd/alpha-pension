@@ -691,7 +691,7 @@ td input {
 
     #added-table {
         width: 100%;
-        min-width: 396px;
+        min-width: 416px;
         table-layout: fixed;
     }
 
@@ -715,7 +715,7 @@ td input {
     /* Type */
     #added-table th:nth-child(4),
     #added-table td:nth-child(4) {
-        width: 68px;
+        width: 104px;
     }
 
     /* Period */

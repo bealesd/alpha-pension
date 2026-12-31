@@ -25,10 +25,10 @@ export function isAddedPensionType(value) {
 
 /**
  * @param {unknown} value
- * @returns {value is 'year' | 'month'}
+ * @returns {value is 'year' | 'month' | 'lump'}
  */
 export function isAddedPensionPeriod(value) {
-    return typeof value === 'string' && VALID_ADDED_PENSION_PERIODS.includes(/** @type {'year' | 'month'} */ (value));
+    return typeof value === 'string' && VALID_ADDED_PENSION_PERIODS.includes(/** @type {'year' | 'month' | 'lump'} */ (value));
 }
 
 /** @returns {PensionSummary} */
@@ -210,7 +210,8 @@ export class HistoricSalaryCalculator {
                 row.type,
                 dob,
                 schemeStartDate.year,
-                row.actuaryVersion
+                row.actuaryVersion,
+                row.period
             );
 
             const contribution = {

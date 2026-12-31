@@ -7,6 +7,10 @@ import { alphaAddedPensionRevaluationFactorByYears20190401 } from "../data/facto
 import { alphaAddedPensionByPeriodicalContributionFactorsForNpa20160316 } from "../data/factors/alpha-added-pension-by-periodical-contribution-factors-for-npa-2016-03-16.js";
 import { alphaAddedPensionRevaluationFactorByYears20150401 } from "../data/factors/alpha-added-pension-revaluation-factors-by-years-2015-04-01.js";
 import { alphaAddedPensionByPeriodicalContributionFactorsForNpa20150401 } from "../data/factors/alpha-added-pension-by-periodical-contribution-factors-for-npa-2015-04-01.js";
+import { alphaAddedPensionByLumpSumContributionFactorsForNpa20150401 } from "../data/factors/alpha-added-pension-by-lump-sum-contribution-factors-for-npa-2015-04-01.js";
+import { alphaAddedPensionByLumpSumContributionFactorsForNpa20160316 } from "../data/factors/alpha-added-pension-by-lump-sum-contribution-factors-for-npa-2016-03-16.js";
+import { alphaAddedPensionByLumpSumContributionFactorsForNpa20190401 } from "../data/factors/alpha-added-pension-by-lump-sum-contribution-factors-for-npa-2019-04-01.js";
+import { alphaAddedPensionByLumpSumContributionFactorsForNpa20230915 } from "../data/factors/alpha-added-pension-by-lump-sum-contribution-factors-for-npa-2023-09-15.js";
 
 import { ALPHA_NORMAL_PENSION_AGE, MemberTimeline } from "./member-timeline.js";
 
@@ -62,16 +66,28 @@ export class AddedPension {
         return factor;
     };
 
+    getAddedPensionByLumpSumContributionFactors = (age, type, actuaryVersion) => {
+        if (actuaryVersion === '2025-02')
+            return alphaAddedPensionByLumpSumContributionFactorsForNpa20230915[ALPHA_NORMAL_PENSION_AGE][age][type];
+        if (actuaryVersion === '2015-06')
+            return alphaAddedPensionByLumpSumContributionFactorsForNpa20150401[ALPHA_NORMAL_PENSION_AGE][age][type];
+        if (actuaryVersion === '2016-04')
+            return alphaAddedPensionByLumpSumContributionFactorsForNpa20160316[ALPHA_NORMAL_PENSION_AGE][age][type];
+        return alphaAddedPensionByLumpSumContributionFactorsForNpa20190401[ALPHA_NORMAL_PENSION_AGE][age][type];
+    };
 
-    calculateAddedPensionForYearForGivenAge = (totalContributionsForPeriod, type, dob, schemaStartYear, actuaryVersion = '2025-02') => {
+
+    calculateAddedPensionForYearForGivenAge = (totalContributionsForPeriod, type, dob, schemaStartYear, actuaryVersion = '2025-02', period = 'year') => {
         const schemeDates = MemberTimeline .getSchemeDatesForYear(schemaStartYear);
 
         const currentAge = MemberTimeline .getMemberAgeAtDate(dob, schemeDates.schemeStartDate);
-        const regularContributionFactor = this.getAddedPensionByPeriodicalContributionFactors(currentAge, type, actuaryVersion);
+        const contributionFactor = period === 'lump'
+            ? this.getAddedPensionByLumpSumContributionFactors(currentAge, type, actuaryVersion)
+            : this.getAddedPensionByPeriodicalContributionFactors(currentAge, type, actuaryVersion);
 
         const numberOfAprils = MemberTimeline .getAprilFirsts(dob, schemeDates.schemeEndDate);
         const revaluationFactor = this.getAddedPensionRevaluationFactorByYears(numberOfAprils, actuaryVersion);
 
-        return Math.round(totalContributionsForPeriod / (regularContributionFactor * revaluationFactor));
+        return Math.round(totalContributionsForPeriod / (contributionFactor * revaluationFactor));
     };
 }

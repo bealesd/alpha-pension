@@ -340,6 +340,30 @@ export function registerTests(runner) {
         });
 
         describe("AddedPension factors", () => {
+            it("Selects the lump-sum factors for each saved actuary version", () => {
+                const sut = new AddedPension();
+                expect(sut.getAddedPensionByLumpSumContributionFactors(40, 'self', '2015-06')).toBe(4.13);
+                expect(sut.getAddedPensionByLumpSumContributionFactors(40, 'self', '2016-04')).toBe(4.39);
+                expect(sut.getAddedPensionByLumpSumContributionFactors(40, 'self', '2019-07')).toBe(5.27);
+                expect(sut.getAddedPensionByLumpSumContributionFactors(40, 'self', '2025-02')).toBe(6.57);
+                expect(sut.getAddedPensionByLumpSumContributionFactors(40, 'dependants', '2019-07')).toBe(5.74);
+            });
+
+            it("Uses lump-sum factors and revaluation for a lump purchase", () => {
+                const sut = new AddedPension();
+                spy(sut, 'getAddedPensionByLumpSumContributionFactors').and.returnValue(2);
+                spy(sut, 'getAddedPensionRevaluationFactorByYears').and.returnValue(4);
+                const result = sut.calculateAddedPensionForYearForGivenAge(1000, 'self', dobForAgeAtSchemeStart(40), MemberTimeline.getCurrentYear(), '2019-07', 'lump');
+                expect(result).toBe(125);
+            });
+
+            it("Calculates a 2019 lump sum using the 1 April age and revaluation factor", () => {
+                const sut = new AddedPension();
+                const dob = Temporal.PlainDate.from('1980-01-01');
+                expect(sut.calculateAddedPensionForYearForGivenAge(1000, 'self', dob, 2019, '2019-07', 'lump')).toBe(113);
+                expect(sut.calculateAddedPensionForYearForGivenAge(1000, 'self', dob, 2019, '2019-07', 'year')).toBe(111);
+            });
+
             it("Looks up the 2015 purchase and revaluation factors", () => {
                 const sut = new AddedPension();
                 expect(sut.getAddedPensionByPeriodicalContributionFactors(40, "self", "2015-06")).toBe(4.24);

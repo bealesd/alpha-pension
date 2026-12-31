@@ -90,7 +90,7 @@ function validateAddedRow(row, index) {
         errors.push(`addedRows[${index}].type must be "${ADDED_PENSION_TYPE.SELF}" or "${ADDED_PENSION_TYPE.DEPENDANTS}".`);
     }
     if (!VALID_ADDED_PENSION_PERIODS.includes(/** @type {string} */ (row.period))) {
-        errors.push(`addedRows[${index}].period must be "${ADDED_PENSION_PERIOD.YEAR}" or "${ADDED_PENSION_PERIOD.MONTH}".`);
+        errors.push(`addedRows[${index}].period must be "${ADDED_PENSION_PERIOD.YEAR}", "${ADDED_PENSION_PERIOD.MONTH}", or "${ADDED_PENSION_PERIOD.LUMP}".`);
     }
     if (!isNonNegativeNumber(row.added)) {
         errors.push(`addedRows[${index}].added must be a non-negative number.`);

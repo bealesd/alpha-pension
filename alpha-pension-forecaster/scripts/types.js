@@ -4,7 +4,7 @@
  */
 
 /** @typedef {'self' | 'dependants'} AddedPensionType */
-/** @typedef {'year' | 'month'} AddedPensionPeriod */
+/** @typedef {'year' | 'month' | 'lump'} AddedPensionPeriod */
 /** @typedef {'total' | 'self' | 'dependants'} AddedPensionGroup */
 
 /**
@@ -20,7 +20,7 @@
  * @property {number} year
  * @property {string} actuaryVersion e.g. "2025-02"
  * @property {AddedPensionType} type
- * @property {AddedPensionPeriod} period Whether `added` is per year or per month.
+ * @property {AddedPensionPeriod} period Whether `added` is per year, per month, or a lump sum.
  * @property {number} added Amount purchased, in GBP.
  */
 

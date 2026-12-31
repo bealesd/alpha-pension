@@ -20,7 +20,8 @@ export const ADDED_PENSION_TYPE = Object.freeze({
 
 export const ADDED_PENSION_PERIOD = Object.freeze({
     YEAR: 'year',
-    MONTH: 'month'
+    MONTH: 'month',
+    LUMP: 'lump'
 });
 
 export const ADDED_PENSION_GROUP = Object.freeze({

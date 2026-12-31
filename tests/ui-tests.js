@@ -76,6 +76,47 @@ export function registerTests(runner) {
         });
 
         describe("Auto-fill future years", () => {
+            it("Auto-fills lump sums only where the same year and period are missing", async () => {
+                const now = new Date();
+                const firstFutureYear = now.getFullYear() + (now.getMonth() < 3 ? 0 : 1);
+                await seedStateAndReload({
+                    ...BASE_STATE,
+                    addedRows: [
+                        { year: firstFutureYear, actuaryVersion: '2025-02', type: 'self', period: 'lump', added: 10 },
+                        { year: firstFutureYear + 1, actuaryVersion: '2025-02', type: 'self', period: 'year', added: 20 }
+                    ]
+                });
+                iFrameDocument.querySelector('#autofill-added').click();
+                const end = iFrameDocument.querySelector('#autofill-end-year');
+                end.value = String(firstFutureYear + 1);
+                dispatchInput(end);
+                const period = iFrameDocument.querySelector('#autofill-period');
+                period.value = 'lump';
+                period.dispatchEvent(new iframeWindow.Event('change', { bubbles: true }));
+                expect(iFrameDocument.querySelector('#autofill-amount-label').textContent).toEqual('Starting amount (£ per lump sum)');
+                const amount = iFrameDocument.querySelector('#autofill-amount');
+                amount.value = '100';
+                dispatchInput(amount);
+                const growth = iFrameDocument.querySelector('#autofill-growth');
+                growth.value = 'flat';
+                growth.dispatchEvent(new iframeWindow.Event('change', { bubbles: true }));
+                iFrameDocument.querySelector('#autofill-generate').click();
+                const rows = [...iFrameDocument.querySelectorAll('#added-table tbody tr')];
+                expect(rows.length).toEqual(3);
+                expect(rows[2].querySelector('.year').value).toEqual(String(firstFutureYear + 1));
+                expect(rows[2].querySelector('.period').value).toEqual('lump');
+                expect(rows[2].querySelector('.added').value).toEqual('100');
+                iFrameDocument.querySelector('#autofill-added').click();
+                const nextEnd = iFrameDocument.querySelector('#autofill-end-year');
+                nextEnd.value = String(firstFutureYear + 1);
+                dispatchInput(nextEnd);
+                expect(iFrameDocument.querySelector('#autofill-period').value).toEqual('lump');
+                expect(iFrameDocument.querySelector('#autofill-generate').disabled).toBeTrue();
+                iFrameDocument.querySelector('#autofill-cancel').click();
+                iFrameDocument.querySelector('#undo-btn').click();
+                expect(iFrameDocument.querySelectorAll('#added-table tbody tr').length).toEqual(2);
+            });
+
             it("Applies the age-75 April limit to both tables and auto-fill dialogs", async () => {
                 await seedStateAndReload({
                     ...BASE_STATE,
@@ -449,6 +490,56 @@ export function registerTests(runner) {
         });
 
         describe("Added pension contributions", () => {
+            it("Fits the Lump period label on mobile", async () => {
+                await seedStateAndReload(BASE_STATE);
+                iFrameDocument.querySelector('#add-added-row').click();
+                const originalWidth = iframe.style.width;
+                try {
+                    for (const width of [480, 360]) {
+                        iframe.style.width = `${width}px`;
+                        await waitFor(() => iframeWindow.innerWidth === width);
+                        const select = iFrameDocument.querySelector('#added-table tbody .period');
+                        select.value = 'lump';
+                        select.dispatchEvent(new iframeWindow.Event('change', { bubbles: true }));
+                        const style = iframeWindow.getComputedStyle(select);
+                        const context = iFrameDocument.createElement('canvas').getContext('2d');
+                        context.font = style.font;
+                        const available = select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 22;
+                        expect(context.measureText(select.selectedOptions[0].textContent).width <= available).toBeTrue();
+                    }
+                } finally {
+                    iframe.style.width = originalWidth;
+                }
+            });
+
+            it("Calculates multiple lump sums and periodical contributions in the same year", async () => {
+                await seedStateAndReload(BASE_STATE);
+                addAddedRow({ year: 2019, actuaryVersion: '2019-07', type: 'self', period: 'lump', added: 1000 });
+                addAddedRow({ year: 2019, actuaryVersion: '2019-07', type: 'self', period: 'lump', added: 500 });
+                addAddedRow({ year: 2019, actuaryVersion: '2019-07', type: 'dependants', period: 'month', added: 100 });
+                const rows = [...iFrameDocument.querySelectorAll('#added-table tbody tr')];
+                expect([...rows[0].querySelector('.period').options].map(option => option.textContent)).toEqual(['Month', 'Year', 'Lump']);
+                expect(rows.map(row => row.querySelector('.period').value)).toEqual(['lump', 'lump', 'month']);
+                expect(breakdownCell(2019, 'apTotal', 'AP Contrib.')).toEqual('£2,700');
+                expect(breakdownCell(2019, 'apSelf', 'Self AP Bought')).toEqual('£170');
+                expect(breakdownCell(2019, 'apDependants', 'Dep. AP Bought')).toEqual('£122');
+                expect(breakdownCell(2019, 'apTotal', 'AP Bought')).toEqual('£292');
+                expect(iFrameDocument.querySelector('#lump-sum-date-warning').hidden).toBeFalse();
+                const sources = [...iFrameDocument.querySelectorAll('#data-sources-list li')].map(source => source.textContent);
+                expect(sources.filter(source => source.includes('Lump Sum factors')).length).toEqual(1);
+                expect(sources.filter(source => source.includes('periodical contribution factors')).length).toEqual(1);
+                expect(sources.filter(source => source.includes('revaluation factors')).length).toEqual(1);
+                expect(sources.filter(source => source.includes('Self uses unisex factors.')).length).toEqual(2);
+
+                rows[0].querySelector('.period').value = 'year';
+                rows[0].querySelector('.period').dispatchEvent(new iframeWindow.Event('change', { bubbles: true }));
+                expect(iFrameDocument.querySelector('#lump-sum-date-warning').hidden).toBeFalse();
+                rows[1].querySelector('.period').value = 'year';
+                rows[1].querySelector('.period').dispatchEvent(new iframeWindow.Event('change', { bubbles: true }));
+                expect(iFrameDocument.querySelector('#lump-sum-date-warning').hidden).toBeTrue();
+                expect([...iFrameDocument.querySelectorAll('#data-sources-list li')].some(source => source.textContent.includes('Lump Sum factors'))).toBeFalse();
+            });
+
             it("Recommends factor versions from the scheme-year start", async () => {
                 await seedStateAndReload(BASE_STATE);
                 const toggle = iFrameDocument.querySelector('#auto-select-actuary');
@@ -1401,6 +1492,28 @@ export function registerTests(runner) {
         });
 
         describe("Import and export", () => {
+            it("Imports, reloads and exports multiple lump sums in the same year", async () => {
+                await seedStateAndReload(BASE_STATE);
+                const state = {
+                    ...BASE_STATE,
+                    addedRows: [
+                        { year: 2019, actuaryVersion: '2019-07', type: 'self', period: 'lump', added: 1000 },
+                        { year: 2019, actuaryVersion: '2019-07', type: 'dependants', period: 'lump', added: 500 }
+                    ]
+                };
+                selectImportFile(JSON.stringify(state));
+                await waitFor(() => toastMessages().includes('Settings imported successfully!'));
+                const reloaded = waitForIframeLoad(iframe);
+                iframe.contentWindow.location.reload();
+                await reloaded;
+                refreshFrameReferences();
+                const capture = captureExport();
+                iFrameDocument.querySelector('#export-btn').click();
+                const exported = JSON.parse(await capture.blob.text());
+                expect(exported.addedRows.map(addedFields)).toEqual(state.addedRows);
+                expect(iFrameDocument.querySelector('#lump-sum-date-warning').hidden).toBeFalse();
+            });
+
             it("Export downloads a JSON backup of the salary and added pension rows", async () => {
                 // Arrange
                 await seedStateAndReload(SCENARIO_STATE);
