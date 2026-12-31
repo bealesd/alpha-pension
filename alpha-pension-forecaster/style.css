@@ -162,6 +162,10 @@
     margin-top: 20px;
 }
 
+.autofill-actions button:disabled {
+    cursor: not-allowed;
+}
+
 .section,
 .summary {
     container-type: inline-size;

@@ -436,7 +436,9 @@ class HistoricSalaryUI {
         cpiOption.textContent = `CPI assumption (${inputById(DOM_IDS.cpi).value}%)`;
         const form = /** @type {HTMLFormElement} */ (document.getElementById('autofill-form'));
         const button = /** @type {HTMLButtonElement} */ (document.getElementById('autofill-generate'));
-        button.disabled = !form.checkValidity() || this.autoFillRows().length === 0;
+        const noMissingYears = inputById('autofill-end-year').checkValidity() && this.autoFillRows().length === 0;
+        button.textContent = noMissingYears ? 'No missing years' : 'Generate rows';
+        button.disabled = !form.checkValidity() || noMissingYears;
     }
 
     autoFillRows() {
