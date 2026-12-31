@@ -1,4 +1,4 @@
-const CACHE_NAME = 'alpha-calc-v1.13';
+const CACHE_NAME = 'alpha-calc-v1.15';
 const assets = [
     './',
     './quick-pension-forecast/index.html',

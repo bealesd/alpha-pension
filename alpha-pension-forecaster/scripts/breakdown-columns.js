@@ -7,6 +7,7 @@
  * @typedef {Object} BreakdownColumnGroup
  * @property {string} label Shown in the column toggles.
  * @property {boolean} sticky Whether the group stays visible when scrolling horizontally.
+ * @property {boolean} [currentYear] Whether the label includes the current year.
  */
 
 /**
@@ -20,9 +21,9 @@
 export const BREAKDOWN_COLUMN_GROUPS = Object.freeze({
     info: { label: 'Info', sticky: true },
     sp: { label: 'Salary Pension', sticky: false },
-    spPresent: { label: 'SP Present Value', sticky: false },
+    spPresent: { label: 'SP', sticky: false, currentYear: true },
     apTotal: { label: 'AP Total', sticky: false },
-    apPresent: { label: 'AP Present Value', sticky: false },
+    apPresent: { label: 'AP', sticky: false, currentYear: true },
     apSelf: { label: 'AP Self', sticky: false },
     apDependants: { label: 'AP Dependants', sticky: false },
     total: { label: 'Totals', sticky: false }
@@ -36,34 +37,35 @@ export const BREAKDOWN_COLUMNS = Object.freeze([
     { group: 'info', key: 'cpi', headerHtml: 'CPI' },
 
     { group: 'sp', key: 'openSp', headerHtml: 'Open SP' },
-    { group: 'sp', key: 'salary', headerHtml: 'Pension increase' },
-    { group: 'sp', key: 'spRise', headerHtml: 'SP Rise' },
+    { group: 'sp', key: 'salary', headerHtml: 'SP Added' },
+    { group: 'sp', key: 'spRise', headerHtml: 'SP CPI Rise' },
     { group: 'sp', key: 'closeSp', headerHtml: 'Close SP' },
 
-    { group: 'spPresent', key: 'spPresent', headerHtml: 'SP <span data-bind="latest-year"></span>' },
-    { group: 'spPresent', key: 'closeSpPresent', headerHtml: 'Close SP <span data-bind="latest-year"></span>' },
+    { group: 'spPresent', key: 'spPresent', headerHtml: 'SP Added <span class="valuation-year">(<span data-bind="current-year"></span> £)</span>' },
+    { group: 'spPresent', key: 'closeSpPresent', headerHtml: 'Close SP <span class="valuation-year">(<span data-bind="current-year"></span> £)</span>' },
 
     { group: 'apTotal', key: 'openAp', headerHtml: 'Open AP' },
-    { group: 'apTotal', key: 'apSpent', headerHtml: 'Contribution' },
-    { group: 'apTotal', key: 'ap', headerHtml: 'AP' },
-    { group: 'apTotal', key: 'apRise', headerHtml: 'AP Rise' },
+    { group: 'apTotal', key: 'apSpent', headerHtml: 'AP Contrib.' },
+    { group: 'apTotal', key: 'ap', headerHtml: 'AP Bought' },
+    { group: 'apTotal', key: 'apRise', headerHtml: 'AP CPI Rise' },
     { group: 'apTotal', key: 'closeAp', headerHtml: 'Close AP' },
 
-    { group: 'apPresent', key: 'apPresent', headerHtml: 'AP <span data-bind="latest-year"></span>' },
-    { group: 'apPresent', key: 'closeApPresent', headerHtml: 'Close AP <span data-bind="latest-year"></span>' },
+    { group: 'apPresent', key: 'apPresent', headerHtml: 'AP Bought <span class="valuation-year">(<span data-bind="current-year"></span> £)</span>' },
+    { group: 'apPresent', key: 'closeApPresent', headerHtml: 'Close AP <span class="valuation-year">(<span data-bind="current-year"></span> £)</span>' },
 
-    { group: 'apSelf', key: 'openApSelf', headerHtml: 'Open AP Self' },
-    { group: 'apSelf', key: 'apSelfSpent', headerHtml: 'Contribution' },
-    { group: 'apSelf', key: 'apSelf', headerHtml: 'AP' },
-    { group: 'apSelf', key: 'apSelfRise', headerHtml: 'AP Rise' },
-    { group: 'apSelf', key: 'closeApSelf', headerHtml: 'Close AP Self' },
+    { group: 'apSelf', key: 'openApSelf', headerHtml: 'Open AP (Self)' },
+    { group: 'apSelf', key: 'apSelfSpent', headerHtml: 'Self Contrib.' },
+    { group: 'apSelf', key: 'apSelf', headerHtml: 'Self AP Bought' },
+    { group: 'apSelf', key: 'apSelfRise', headerHtml: 'Self CPI Rise' },
+    { group: 'apSelf', key: 'closeApSelf', headerHtml: 'Close AP (Self)' },
 
-    { group: 'apDependants', key: 'openApDependants', headerHtml: 'Open AP Dependants' },
-    { group: 'apDependants', key: 'apDependantsSpent', headerHtml: 'Contribution' },
-    { group: 'apDependants', key: 'apDependants', headerHtml: 'AP' },
-    { group: 'apDependants', key: 'apDependantsRise', headerHtml: 'AP Rise' },
-    { group: 'apDependants', key: 'closeApDependants', headerHtml: 'Close AP Dependants' },
+    { group: 'apDependants', key: 'openApDependants', headerHtml: 'Open AP (Dep.)' },
+    { group: 'apDependants', key: 'apDependantsSpent', headerHtml: 'Dep. Contrib.' },
+    { group: 'apDependants', key: 'apDependants', headerHtml: 'Dep. AP Bought' },
+    { group: 'apDependants', key: 'apDependantsRise', headerHtml: 'Dep. CPI Rise' },
+    { group: 'apDependants', key: 'closeApDependants', headerHtml: 'Close AP (Dep.)' },
 
-    { group: 'total', key: 'pensionIncrease', headerHtml: 'Pension Increase <span data-bind="latest-year"></span>' },
-    { group: 'total', key: 'totalPension', headerHtml: 'Total Pension <span data-bind="latest-year"></span>' }
+    { group: 'total', key: 'pensionIncrease', headerHtml: 'Total Added <span class="valuation-year">(<span data-bind="current-year"></span> £)</span>' },
+    { group: 'total', key: 'totalPension', headerHtml: 'Total Pension <span class="valuation-year">(<span data-bind="current-year"></span> £)</span>' },
+    { group: 'total', key: 'totalPensionNominal', headerHtml: 'Total Pension (Nominal)' }
 ]);

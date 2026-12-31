@@ -58,7 +58,9 @@ function renderApLedgerCells({ summary, ledger }, group) {
 }
 
 export class BreakdownTable {
-    constructor() {
+    /** @param {number} currentYear */
+    constructor(currentYear) {
+        this.currentYear = currentYear;
         /** @type {TableEnhancer | null} */
         this.enhancedTable = null;
         /** @type {Record<string, boolean>} Visibility per column group. */
@@ -87,7 +89,8 @@ export class BreakdownTable {
                 ...renderApLedgerCells(row.apSelf, ADDED_PENSION_GROUP.SELF),
                 ...renderApLedgerCells(row.apDependants, ADDED_PENSION_GROUP.DEPENDANTS),
                 cellHtml([DOM_CLASSES.total, DOM_CLASSES.groupStart], formatCurrency(row.totalAdjustedToPresent)),
-                cellHtml([DOM_CLASSES.total], formatCurrency(row.cumulativeAdjustedToPresent))
+                cellHtml([DOM_CLASSES.total], formatCurrency(row.cumulativeAdjustedToPresent)),
+                cellHtml([DOM_CLASSES.total], formatCurrency(row.spLedger.closing + row.apTotal.ledger.closing))
             ];
 
             const tr = document.createElement('tr');
@@ -201,7 +204,8 @@ export class BreakdownTable {
             input.dataset.columnGroup = groupKey;
             input.addEventListener('change', () => this.setGroupVisibility(groupKey, input.checked));
 
-            label.append(input, document.createTextNode(group.label));
+            const text = group.currentYear ? `${group.label} (${this.currentYear} £)` : group.label;
+            label.append(input, document.createTextNode(text));
             controls.appendChild(label);
         }
     }

@@ -57,7 +57,7 @@ const DATA_BINDING_HANDLERS = {
             if (el.value === '')
                 el.value = String(state.currentYear);
         } else {
-            el.textContent = String(state.currentYear).slice(-2);
+            el.textContent = String(state.currentYear);
         }
     },
 
@@ -179,7 +179,7 @@ class HistoricSalaryUI {
         this.latestYear = this.currentYear;
 
         this.calculator = new HistoricSalaryCalculator(this.currentYear);
-        this.breakdownTable = new BreakdownTable();
+        this.breakdownTable = new BreakdownTable(this.currentYear);
 
         this.registerEventListeners();
 

@@ -284,6 +284,10 @@ export function registerTests(runner) {
         });
 
         describe("Salary history", () => {
+            it("Shows nominal pension as the combined closing balances", async () => {
+                await seedStateAndReload(BASE_STATE);
+                expect(breakdownCell(2015, 'total', 'Total Pension (Nominal)')).toEqual(breakdownCell(2015, 'sp', 'Close SP'));
+            });
             it("Undo and redo row additions immediately", async () => {
                 await seedStateAndReload(BASE_STATE);
                 const undoButton = iFrameDocument.querySelector('#undo-btn');
@@ -382,7 +386,7 @@ export function registerTests(runner) {
                 addSalaryRow(2015, 24407);
 
                 // Assert
-                expect(breakdownCell(2015, 'sp', 'Pension increase')).toEqual('£566');
+                expect(breakdownCell(2015, 'sp', 'SP Added')).toEqual('£566');
             });
 
             it("Check a single 2023 salary returns expected pension for that year", async () => {
@@ -390,7 +394,7 @@ export function registerTests(runner) {
                 addSalaryRow(2023, 57131);
 
                 // Assert
-                expect(breakdownCell(2023, 'sp', 'Pension increase')).toEqual('£1,325');
+                expect(breakdownCell(2023, 'sp', 'SP Added')).toEqual('£1,325');
             });
 
             it("Multiple salary years carry forward in the breakdown and overview", async () => {
@@ -582,16 +586,18 @@ export function registerTests(runner) {
                         const frequency = period === 'year' ? 'yearly' : 'monthly';
                         const group = ADDED_PENSION_GROUPS[type];
                         const otherGroup = type === 'self' ? ADDED_PENSION_GROUPS.dependants : ADDED_PENSION_GROUPS.self;
+                        const groupLabel = type === 'self' ? 'Self' : 'Dep.';
+                        const otherLabel = type === 'self' ? 'Dep.' : 'Self';
 
                         it(`Check a ${frequency} ${type} contribution under actuary ${actuaryVersion} returns expected pension for 2023`, async () => {
                             // Act
                             addAddedRow({ year: 2023, actuaryVersion, type, period, added });
 
                             // Assert
-                            expect(breakdownCell(2023, group, 'Contribution')).toEqual(contribution);
-                            expect(breakdownCell(2023, group, 'AP')).toEqual(expected[type][period]);
-                            expect(breakdownCell(2023, 'apTotal', 'AP')).toEqual(expected[type][period]);
-                            expect(breakdownCell(2023, otherGroup, 'AP')).toEqual('£0');
+                            expect(breakdownCell(2023, group, `${groupLabel} Contrib.`)).toEqual(contribution);
+                            expect(breakdownCell(2023, group, `${groupLabel} AP Bought`)).toEqual(expected[type][period]);
+                            expect(breakdownCell(2023, 'apTotal', 'AP Bought')).toEqual(expected[type][period]);
+                            expect(breakdownCell(2023, otherGroup, `${otherLabel} AP Bought`)).toEqual('£0');
                         });
                     }
                 }
@@ -609,9 +615,9 @@ export function registerTests(runner) {
                 expect(overviewValue('total-added')).toEqual('£1,000');
                 expect(overviewValue('total-added-pension')).toEqual('£119');
                 expect(overviewValue('total-combined')).toEqual('£119');
-                expect(breakdownCell(2023, 'apTotal', 'Contribution')).toEqual('£1,000');
-                expect(breakdownCell(2023, 'apSelf', 'Contribution')).toEqual('£1,000');
-                expect(breakdownCell(2023, 'apDependants', 'Contribution')).toEqual('£0');
+                expect(breakdownCell(2023, 'apTotal', 'AP Contrib.')).toEqual('£1,000');
+                expect(breakdownCell(2023, 'apSelf', 'Self Contrib.')).toEqual('£1,000');
+                expect(breakdownCell(2023, 'apDependants', 'Dep. Contrib.')).toEqual('£0');
             });
 
             it("Editing a contribution is preserved when added-pension rows are reordered", async () => {
@@ -640,9 +646,9 @@ export function registerTests(runner) {
                 addAddedRow({ year: 2023, actuaryVersion: '2025-02', type: 'dependants', period: 'year', added: 1000 });
 
                 // Assert
-                expect(breakdownCell(2023, 'apSelf', 'AP')).toEqual('£102');
-                expect(breakdownCell(2023, 'apDependants', 'AP')).toEqual('£76');
-                expect(breakdownCell(2023, 'apTotal', 'AP')).toEqual('£178');
+                expect(breakdownCell(2023, 'apSelf', 'Self AP Bought')).toEqual('£102');
+                expect(breakdownCell(2023, 'apDependants', 'Dep. AP Bought')).toEqual('£76');
+                expect(breakdownCell(2023, 'apTotal', 'AP Bought')).toEqual('£178');
             });
 
             it("Check added pension alongside a salary in the same year is reported against that year", async () => {
@@ -651,8 +657,8 @@ export function registerTests(runner) {
                 addAddedRow({ year: 2023, actuaryVersion: '2019-07', type: 'self', period: 'year', added: 1428 });
 
                 // Assert
-                expect(breakdownCell(2023, 'sp', 'Pension increase')).toEqual('£1,325');
-                expect(breakdownCell(2023, 'apSelf', 'AP')).toEqual('£146');
+                expect(breakdownCell(2023, 'sp', 'SP Added')).toEqual('£1,325');
+                expect(breakdownCell(2023, 'apSelf', 'Self AP Bought')).toEqual('£146');
                 expect(breakdownCell(2023, 'apTotal', 'Close AP')).toEqual('£156');
             });
         });
@@ -754,7 +760,7 @@ export function registerTests(runner) {
 
                 addSalaryRow(2090, 50000);
                 expect(warning.hidden).toBeFalse();
-                expect(warning.textContent.trim()).toEqual('Projections use published CPI and GAD actuarial factors.');
+                expect(warning.textContent.trim()).toEqual(`Projections use published CPI and GAD actuarial factors. Figures labelled in ${iframeWindow.Temporal.Now.plainDateISO().year} £ include future pension amounts without adjusting them back to that year.`);
 
                 removeSalaryRow(2090);
                 expect(warning.hidden).toBeTrue();
@@ -841,6 +847,7 @@ export function registerTests(runner) {
                 expect(overviewValue('total-combined')).toEqual('£2,632');
                 expect(breakdownCell(2023, 'apTotal', 'Close AP')).toEqual('£253');
                 expect(breakdownCell(2023, 'total', 'Total Pension')).toEqual('£2,632');
+                expect(breakdownCell(2023, 'total', 'Total Pension (Nominal)')).toEqual('£2,270');
             });
 
             it("The overview cards show all predictable scenario totals", async () => {
@@ -1102,7 +1109,7 @@ export function registerTests(runner) {
                 // Assert baseline
                 const baselineCpi = breakdownCell(2027, 'info', 'CPI');
                 const baselineCloseSp = breakdownCell(2027, 'sp', 'Close SP');
-                const baselineSpPresent = breakdownCell(2027, 'spPresent', 'SP');
+                const baselineSpPresent = breakdownCell(2027, 'spPresent', 'SP Added');
                 const baselineTotalPresent = breakdownCell(2027, 'total', 'Total Pension');
 
                 // Act
@@ -1111,7 +1118,7 @@ export function registerTests(runner) {
                 // Assert recalculation
                 const changedCpi = breakdownCell(2027, 'info', 'CPI');
                 const changedCloseSp = breakdownCell(2027, 'sp', 'Close SP');
-                const changedSpPresent = breakdownCell(2027, 'spPresent', 'SP');
+                const changedSpPresent = breakdownCell(2027, 'spPresent', 'SP Added');
                 const changedTotalPresent = breakdownCell(2027, 'total', 'Total Pension');
 
                 if (baselineCpi !== '0.0' || baselineCloseSp !== '£2,074' || baselineSpPresent !== '£1,508' || baselineTotalPresent !== '£2,321'
@@ -1216,14 +1223,33 @@ export function registerTests(runner) {
         });
 
         describe("Column controls and headers", () => {
+            it("Uses unambiguous headers with the current year, not the last entered year", async () => {
+                await seedStateAndReload(SCENARIO_STATE);
+                const year = iframeWindow.Temporal.Now.plainDateISO().year;
+                const expected = {
+                    sp: ['Open SP', 'SP Added', 'SP CPI Rise', 'Close SP'],
+                    spPresent: [`SP Added (${year} £)`, `Close SP (${year} £)`],
+                    apTotal: ['Open AP', 'AP Contrib.', 'AP Bought', 'AP CPI Rise', 'Close AP'],
+                    apPresent: [`AP Bought (${year} £)`, `Close AP (${year} £)`],
+                    apSelf: ['Open AP (Self)', 'Self Contrib.', 'Self AP Bought', 'Self CPI Rise', 'Close AP (Self)'],
+                    apDependants: ['Open AP (Dep.)', 'Dep. Contrib.', 'Dep. AP Bought', 'Dep. CPI Rise', 'Close AP (Dep.)'],
+                    total: [`Total Added (${year} £)`, `Total Pension (${year} £)`, 'Total Pension (Nominal)']
+                };
+                for (const [group, labels] of Object.entries(expected)) {
+                    const actual = [...iFrameDocument.querySelectorAll(`#breakdown-table thead th.${group}`)]
+                        .map(header => header.textContent.trim());
+                    expect(actual).toEqual(labels);
+                }
+            });
+
             it("Lists every breakdown column group as a checkbox control", async () => {
                 // Assert
                 const expectedLabels = {
                     info: 'Info',
                     sp: 'Salary Pension',
-                    spPresent: 'SP Present Value',
+                    spPresent: `SP (${iframeWindow.Temporal.Now.plainDateISO().year} £)`,
                     apTotal: 'AP Total',
-                    apPresent: 'AP Present Value',
+                    apPresent: `AP (${iframeWindow.Temporal.Now.plainDateISO().year} £)`,
                     apSelf: 'AP Self',
                     apDependants: 'AP Dependants',
                     total: 'Totals'
@@ -1664,11 +1690,11 @@ function yearLabel(year) {
     return `${String(year).slice(-2)}/${String(year + 1).slice(-2)}`;
 }
 
-// Header text has the latest year appended (e.g. "Total Pension 23"), so strip it before matching.
+// Current-year value headers include the year and currency after their labels.
 function columnIndex(group, label) {
     const headers = [...iFrameDocument.querySelectorAll('#breakdown-table thead th')];
     const index = headers.findIndex(th =>
-        th.classList.contains(group) && th.textContent.trim().replace(/\s\d{2}$/, '') === label
+        th.classList.contains(group) && th.textContent.trim().replace(/\s\(\d{4} £\)$/, '') === label
     );
 
     if (index < 0) throw new Error(`No breakdown column "${label}" in group "${group}"`);

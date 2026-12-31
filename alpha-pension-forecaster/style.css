@@ -490,6 +490,11 @@ td input {
     border-top: 3px solid var(--accent, var(--color-border-table));
     background: linear-gradient(rgba(var(--accent-rgb, 148, 163, 184), var(--header-tint-alpha)),
             rgba(var(--accent-rgb, 148, 163, 184), var(--header-tint-alpha))), var(--table-header-bg);
+    white-space: normal;
+}
+
+.breakdown-table .valuation-year {
+    white-space: nowrap;
 }
 
 /* Sticky Left Columns */
